@@ -61,6 +61,7 @@ import AdminTeam from "./pages/admin/AdminTeam";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminUserDetail from "./pages/admin/AdminUserDetail";
 import AdminOrders from "./pages/admin/AdminOrders";
+import AdminTomFinancialClosings from "./pages/admin/AdminTomFinancialClosings";
 import AdminFinancialClosings from "./pages/admin/AdminFinancialClosings";
 import AdminClosingPartners from "./pages/admin/AdminClosingPartners";
 import RandClosingViewer, { RandViewerScope } from "./pages/RandClosingViewer";
@@ -236,6 +237,7 @@ const App = () => (
               <Route path="pedidos" element={<AdminOrders />} />
               <Route path="fechamentos" element={<AdminClosingPartners />} />
               <Route path="fechamentos/rand" element={<AdminFinancialClosings />} />
+              <Route path="fechamentos/tom" element={<AdminTomFinancialClosings />} />
               <Route path="nibo" element={<AdminNibo />} />
               <Route path="configuracoes" element={<AdminEmailSettings />} />
               <Route path="notificacoes" element={<AdminNotifications />} />

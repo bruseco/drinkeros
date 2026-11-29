@@ -61,3 +61,6 @@ verify_jwt = true
 
 [functions.quiz-offer]
 verify_jwt = false
+
+[functions.tom-financial-closing]
+verify_jwt = true

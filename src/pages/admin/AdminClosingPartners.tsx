@@ -23,6 +23,15 @@ export default function AdminClosingPartners() {
           </CardContent>
         </Card>
       </Link>
+      <Link to="/admin/fechamentos/tom" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Card className="h-full transition-colors hover:border-primary">
+          <CardHeader><CardTitle>Tom</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">Mixologia Avançada e DrinkDelivery, incluindo a parcela proporcional nos combos. Participação de 15% e controle dos acertos.</p>
+            <span className="flex items-center gap-2 text-sm font-medium text-primary">Abrir fechamento <ArrowRight className="h-4 w-4" /></span>
+          </CardContent>
+        </Card>
+      </Link>
     </div>
   </div>;
 }
