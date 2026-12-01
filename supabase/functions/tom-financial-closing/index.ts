@@ -85,9 +85,8 @@ serve(async req => {
     const snapshots=new Map<string,TomAllocation>();
     for(const c of statements)for(const line of c.report.lines??[])if(line.allocation&&!snapshots.has(line.payment_id))snapshots.set(line.payment_id,line.allocation);
     for(const b of balances)if(b.allocation)snapshots.set(b.payment_id,b.allocation);
-    // Every unpaid earlier month is carried, including positive balances, once.
+    // Independent monthly statements; unpaid months remain separate in the history.
     const carryMonths:string[]=[];
-    for(let date=new Date('2026-01-01T12:00:00Z');date.toISOString().slice(0,7)<month;date.setUTCMonth(date.getUTCMonth()+1))carryMonths.push(date.toISOString().slice(0,7));
     const purchases = await allRows('purchases', 'id,transaction_id,product_type,product_id', q => q.eq('gateway','mercado_pago').in('product_type',['course','combo']));
     const relevant=purchases.filter(p=>p.product_type==='course'?target.has(p.product_id):targetCombos.has(p.product_id));
     const products = new Map<string,string>();

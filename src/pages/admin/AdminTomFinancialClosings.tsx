@@ -65,6 +65,8 @@ export default function AdminTomFinancialClosings({ readOnly = false }: { readOn
   const [month, setMonth] = useState(() => todayBR().slice(0,7));
   const [confirm, setConfirm] = useState<Closing | null>(null);
   const [existingSettlement, setExistingSettlement] = useState(false);
+  const [selectedMonths,setSelectedMonths]=useState<string[]>([]);
+  const [bulkConfirm,setBulkConfirm]=useState(false);
   const [costDescription, setCostDescription] = useState('');
   const [costAmount, setCostAmount] = useState('');
   const client = useQueryClient();
@@ -153,6 +155,17 @@ export default function AdminTomFinancialClosings({ readOnly = false }: { readOn
     },
     onError: (error: Error) => toast.error(error.message),
   });
+  const settleMonths=useMutation({
+    mutationFn:async(items:Closing[])=>{
+      const {error}=await (db.rpc as any)('settle_tom_closing_months',{p_items:items.map(c=>({month:c.month,draft_id:c.draft_id,tom_cents:c.report.tom_cents}))});
+      if(error)throw error;
+    },
+    onSuccess:()=>{setBulkConfirm(false);setSelectedMonths([]);setConfirm(null);client.invalidateQueries({queryKey:['tom-closings']});toast.success('Todos os meses selecionados foram marcados como acertados.');},
+    onError:(error:Error)=>toast.error(error.message),
+  });
+  const selectedClosings=(query.data??[]).filter(c=>c.status==='draft'&&selectedMonths.includes(c.month));
+  const selectedTotal=selectedClosings.reduce((n,c)=>n+c.report.tom_cents,0);
+  const selectable=(query.data??[]).filter(c=>c.status==='draft'&&todayBR()>=availableOn(c.month)&&c.report.net_cents>=0);
   if (!readOnly && !isSuperAdmin) return <Navigate to="/admin" replace />;
   const closing = query.data?.find(c => c.month.slice(0, 7) === month);
   const report = closing?.report;
@@ -162,7 +175,7 @@ export default function AdminTomFinancialClosings({ readOnly = false }: { readOn
   const adjustments = report?.lines.filter(l => l.adjustment) ?? [];
   const sales = report?.lines.filter(l => !l.adjustment) ?? [];
   const selectMonth = (value: string) => { setMonth(value); setConfirm(null); setExistingSettlement(false); setCostDescription(''); setCostAmount(''); refresh.reset(); };
-  const busy = refresh.isPending || markPaid.isPending || saveCost.isPending;
+  const busy = refresh.isPending || markPaid.isPending || saveCost.isPending || settleMonths.isPending;
   const stepMonth = (direction: number) => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
     const [year, number] = month.split('-').map(Number);
@@ -192,7 +205,7 @@ export default function AdminTomFinancialClosings({ readOnly = false }: { readOn
         {refresh.isPending ? 'Consultando Mercado Pago…' : 'Atualizar demonstrativo'}</Button>}
       {closing && <Badge variant={paid ? 'default' : 'secondary'}>{closing.status === 'carried' ? 'Compensado' : paid ? 'Acertado' : 'Pendente'}</Badge>}
     </CardContent></Card>
-    <p className="text-sm text-muted-foreground">Mixologia Avançada e DrinkDelivery. Combos rateados pelo preço cadastrado dos produtos. Valores abaixo representam apenas a parcela desses cursos; 15% do líquido para o Tom. O acumulado inclui vendas ainda não acertadas desde janeiro de 2026. Datas no horário de Brasília. O fechamento fica disponível no dia 5 do mês seguinte.</p>
+    <p className="text-sm text-muted-foreground">Mixologia Avançada e DrinkDelivery. Combos rateados pelo preço cadastrado dos produtos. Valores abaixo representam apenas a parcela desses cursos; 15% do líquido para o Tom. Cada demonstrativo mostra somente o próprio mês. O histórico permite selecionar e quitar vários meses juntos, sem acumular os anteriores em cada linha. Datas no horário de Brasília. O fechamento fica disponível no dia 5 do mês seguinte.</p>
     {query.isLoading && <Loader2 className="h-6 w-6 animate-spin" aria-label="Carregando fechamentos" />}
     {query.isError && <Alert variant="destructive"><AlertDescription>Não foi possível carregar os fechamentos.
       <Button variant="link" onClick={() => query.refetch()}>Tentar novamente</Button></AlertDescription></Alert>}
@@ -223,7 +236,7 @@ export default function AdminTomFinancialClosings({ readOnly = false }: { readOn
             ['Taxas reais de Pix', -report.pix_fee_cents], ['Taxas reais de cartão', -report.card_fee_cents],
             ['Imposto · 7% sobre o faturamento após estornos', -report.tax_cents],
             ...(report.extra_costs ?? []).map(cost => [`Custo extra · ${cost.description}${cost.carried ? ` (${monthLabel(cost.month)})` : ''}`, -cost.amount_cents]),
-            ['Acumulado pendente e ajustes de períodos anteriores', report.adjustments_cents], ['Saldo líquido para divisão', report.net_cents],
+            ['Ajustes de períodos já acertados', report.adjustments_cents], ['Saldo líquido para divisão', report.net_cents],
           ].map(([label, value]) => <div key={String(label)} className="flex justify-between gap-4 border-b pb-2">
             <dt>{label}</dt><dd className="whitespace-nowrap font-medium">{brl(Number(value))}</dd></div>)}
         </dl>
@@ -266,7 +279,7 @@ export default function AdminTomFinancialClosings({ readOnly = false }: { readOn
             <p className="text-xs text-muted-foreground">Esse botão registra que os repasses foram feitos. Ele não transfere dinheiro.</p>
           </div>}
       </CardContent></Card>
-      {adjustments.length > 0 && <Card><CardHeader><CardTitle>Acumulado pendente e ajustes de períodos anteriores</CardTitle></CardHeader><CardContent>
+      {adjustments.length > 0 && <Card><CardHeader><CardTitle>Ajustes de períodos já acertados</CardTitle></CardHeader><CardContent>
         <Table><TableHeader><TableRow><TableHead>Mês original</TableHead><TableHead>Comprador</TableHead><TableHead>Pagamento</TableHead><TableHead className="text-right">Ajuste líquido</TableHead></TableRow></TableHeader>
           <TableBody>{adjustments.map(l => <TableRow key={l.payment_id} className={l.refund_cents > 0 ? refundStyle : undefined}><TableCell>{monthLabel(l.original_month)}{l.carried && <span className="block text-xs text-muted-foreground">Saldo de mês pendente</span>}</TableCell>
             <TableCell className="min-w-40 font-medium">{buyerName(l.payment_id)}</TableCell>
@@ -284,12 +297,25 @@ export default function AdminTomFinancialClosings({ readOnly = false }: { readOn
         {!sales.length && <p className="py-4 text-sm text-muted-foreground">Sem pagamentos destes cursos neste mês.</p>}
       </CardContent></Card>
     </>}
-    <Card><CardHeader><CardTitle>Histórico de fechamentos</CardTitle></CardHeader><CardContent>
-      <Table><TableHeader><TableRow><TableHead>Mês</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Tom</TableHead><TableHead /></TableRow></TableHeader>
-        <TableBody>{query.data?.map(c => <TableRow key={c.month}><TableCell>{monthLabel(c.month)}</TableCell><TableCell>{c.status === 'carried' ? 'Compensado' : c.status === 'paid' ? 'Acertado' : 'Pendente'}</TableCell>
+    <Card><CardHeader><CardTitle>Histórico de fechamentos</CardTitle><p className="text-sm text-muted-foreground">Valor do Tom em cada mês, sem acumular meses anteriores.</p></CardHeader><CardContent>
+      {!readOnly&&<div className="mb-4 flex flex-wrap items-center gap-3">
+       <Button variant="outline" disabled={busy||!selectable.length} onClick={()=>setSelectedMonths(selectable.map(c=>c.month))}>Selecionar meses pendentes disponíveis</Button>
+       <Button disabled={busy||!selectedClosings.length} onClick={()=>setBulkConfirm(true)}>Registrar quitação dos selecionados · {brl(selectedTotal)}</Button>
+      </div>}
+      <Table><TableHeader><TableRow>{!readOnly&&<TableHead>Selecionar</TableHead>}<TableHead>Mês</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Tom · valor do mês</TableHead><TableHead /></TableRow></TableHeader>
+        <TableBody>{query.data?.map(c => <TableRow key={c.month}>
+          {!readOnly&&<TableCell><input type="checkbox" aria-label={`Selecionar ${monthLabel(c.month)}`} checked={c.status==='draft'&&selectedMonths.includes(c.month)} disabled={busy||!selectable.some(item=>item.month===c.month)} onChange={event=>setSelectedMonths(prev=>event.target.checked?[...prev,c.month]:prev.filter(m=>m!==c.month))}/></TableCell>}
+          <TableCell>{monthLabel(c.month)}</TableCell><TableCell>{c.status==='paid'?<span className="inline-flex items-center gap-1 font-semibold text-emerald-600"><CheckCircle2 className="h-4 w-4"/>Acertado</span>:c.status==='carried'?'Compensado':'Pendente'}</TableCell>
           <TableCell className="text-right whitespace-nowrap">{brl(c.report.tom_cents)}</TableCell><TableCell><Button variant="ghost" size="sm" disabled={busy} onClick={() => selectMonth(c.month.slice(0, 7))}>Abrir</Button></TableCell></TableRow>)}</TableBody></Table>
       {!query.data?.length && <p className="py-4 text-sm text-muted-foreground">Nenhum fechamento registrado.</p>}
     </CardContent></Card>
+    <AlertDialog open={bulkConfirm} onOpenChange={open=>{if(!settleMonths.isPending)setBulkConfirm(open)}}>
+     <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Confirmar quitação de {selectedClosings.length} meses?</AlertDialogTitle>
+      <AlertDialogDescription>Confirme somente depois de pagar ao Tom o total de {brl(selectedTotal)}. Isso registra o acerto de cada mês selecionado e não transfere dinheiro.</AlertDialogDescription></AlertDialogHeader>
+      <ul className="max-h-60 space-y-2 overflow-auto text-sm">{selectedClosings.map(c=><li key={c.month} className="flex justify-between gap-4"><span>{monthLabel(c.month)}</span><strong>{brl(c.report.tom_cents)}</strong></li>)}</ul>
+      <AlertDialogFooter><AlertDialogCancel disabled={settleMonths.isPending}>Cancelar</AlertDialogCancel><AlertDialogAction disabled={settleMonths.isPending} onClick={event=>{event.preventDefault();settleMonths.mutate(selectedClosings)}}>Já quitei estes meses</AlertDialogAction></AlertDialogFooter>
+     </AlertDialogContent>
+    </AlertDialog>
     <AlertDialog open={!!confirm} onOpenChange={open => { if (!open && !markPaid.isPending) setConfirm(null); }}>
       <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{existingSettlement ? 'Registrar acerto já realizado' : 'Confirmar os repasses'} de {confirm && monthLabel(confirm.month)}?</AlertDialogTitle>
         <AlertDialogDescription>Confirme apenas se os valores já foram acertados: Tom {confirm && brl(confirm.report.tom_cents)} e Drinkeros {confirm && brl(confirm.report.drinkeros_cents)}.
@@ -297,7 +323,7 @@ export default function AdminTomFinancialClosings({ readOnly = false }: { readOn
           {' '}O demonstrativo será preservado e estornos posteriores serão ajustados no próximo fechamento.</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel disabled={markPaid.isPending}>Cancelar</AlertDialogCancel>
           <AlertDialogAction disabled={markPaid.isPending} onClick={e => { e.preventDefault(); if (confirm) markPaid.mutate(confirm); }}>
-            {markPaid.isPending ? 'Registtomo…' : 'Os repasses foram acertados'}</AlertDialogAction></AlertDialogFooter>
+            {markPaid.isPending ? 'Registrando…' : 'Os repasses foram acertados'}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </div>;
