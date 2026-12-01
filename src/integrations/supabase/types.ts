@@ -5349,11 +5349,32 @@ export type Database = {
         Args: { p_conversation_id?: string; p_is_new_contact?: boolean }
         Returns: string
       }
+      settle_tom_closing_months: {
+        Args: { p_items: Json }
+        Returns: {
+          base_revision: number
+          carried_to: string | null
+          draft_id: string
+          month: string
+          paid_at: string | null
+          paid_by: string | null
+          report: NonNullable<Json>
+          status: string
+          synced_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "tom_financial_closings"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       slugify: { Args: { v: string }; Returns: string }
       start_vip_discount_window: {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      tom_monthly_report: { Args: { p_report: Json }; Returns: Json }
       tom_report_with_costs: {
         Args: { p_month: string; p_report: Json }
         Returns: Json
