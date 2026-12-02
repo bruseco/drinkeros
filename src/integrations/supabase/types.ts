@@ -3286,6 +3286,68 @@ export type Database = {
         }
         Relationships: []
       }
+      tom_wordpress_allocations: {
+        Row: {
+          basis: string
+          denominator: number | null
+          needs_review: boolean
+          numerator: number | null
+          product_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          basis: string
+          denominator?: number | null
+          needs_review?: boolean
+          numerator?: number | null
+          product_id: string
+        }
+        Update: {
+          basis?: string
+          denominator?: number | null
+          needs_review?: boolean
+          numerator?: number | null
+          product_id?: string
+        }
+        Relationships: []
+      }
+      tom_wordpress_sales: {
+        Row: {
+          amount: number
+          amount_cents: number | null
+          imported_at: string
+          item_id: string
+          order_date: string
+          order_id: string
+          product_id: string
+          product_name: string
+          source_sha256: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          amount_cents?: never
+          imported_at?: string
+          item_id: string
+          order_date: string
+          order_id: string
+          product_id: string
+          product_name: string
+          source_sha256: string
+        }
+        Update: {
+          amount?: number
+          amount_cents?: never
+          imported_at?: string
+          item_id?: string
+          order_date?: string
+          order_id?: string
+          product_id?: string
+          product_name?: string
+          source_sha256?: string
+        }
+        Relationships: []
+      }
       tracking_settings: {
         Row: {
           created_at: string
