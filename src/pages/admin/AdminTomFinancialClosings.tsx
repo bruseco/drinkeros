@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { TomReport } from '../../../supabase/functions/_shared/tomClosing';
+import TomWordpressHistory from '@/components/admin/TomWordpressHistory';
 
 type Closing = {
   month: string;
@@ -309,6 +310,7 @@ export default function AdminTomFinancialClosings({ readOnly = false }: { readOn
           <TableCell className="text-right whitespace-nowrap">{brl(c.report.tom_cents)}</TableCell><TableCell><Button variant="ghost" size="sm" disabled={busy} onClick={() => selectMonth(c.month.slice(0, 7))}>Abrir</Button></TableCell></TableRow>)}</TableBody></Table>
       {!query.data?.length && <p className="py-4 text-sm text-muted-foreground">Nenhum fechamento registrado.</p>}
     </CardContent></Card>
+    {!readOnly && <TomWordpressHistory />}
     <AlertDialog open={bulkConfirm} onOpenChange={open=>{if(!settleMonths.isPending)setBulkConfirm(open)}}>
      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Confirmar quitação de {selectedClosings.length} meses?</AlertDialogTitle>
       <AlertDialogDescription>Confirme somente depois de pagar ao Tom o total de {brl(selectedTotal)}. Isso registra o acerto de cada mês selecionado e não transfere dinheiro.</AlertDialogDescription></AlertDialogHeader>
