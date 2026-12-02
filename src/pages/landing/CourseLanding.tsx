@@ -793,6 +793,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
         title={`${brand} — ${tagline.length > 80 ? tagline.slice(0, 77) + '...' : tagline}`}
         description={(subheadline || tagline).slice(0, 160)}
         path={`/${slug}`}
+        noIndex={['mixologia-avancada', 'drinkdelivery-engarrafados'].includes(slug)}
         type="product"
         jsonLd={[
           {

@@ -8,6 +8,7 @@ interface SeoHeadProps {
   image?: string;
   type?: 'website' | 'article' | 'product';
   jsonLd?: object | object[];
+  noIndex?: boolean;
 }
 
 const BASE = 'https://drinkeros.com';
@@ -19,6 +20,7 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
   image = `${BASE}/og-image.png`,
   type = 'website',
   jsonLd,
+  noIndex = false,
 }) => {
   const url = `${BASE}${path}`;
   const ldArray = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
@@ -27,6 +29,7 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
     <Helmet>
       <title>{title}</title>
       <meta name="description" content={description} />
+      <meta name="robots" content={noIndex ? 'noindex, follow' : 'index, follow'} />
       <link rel="canonical" href={url} />
       <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />
