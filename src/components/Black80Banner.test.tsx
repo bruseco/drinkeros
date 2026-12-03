@@ -5,11 +5,10 @@ import Black80Banner from './Black80Banner';
 const m=vi.hoisted(()=>({active:true}));
 vi.mock('@/hooks/useBlack80',()=>({useBlack80:()=>({active:m.active})}));
 afterEach(()=>{cleanup();m.active=true});
-it('shows a prominent campaign, clear exceptions and the catalog link for logged-in users',()=>{
+it('shows the campaign and catalog link without exclusion notes',()=>{
  render(<MemoryRouter initialEntries={['/app']}><Black80Banner member/></MemoryRouter>);
  expect(screen.getByRole('link',{name:/VER OFERTAS/})).toHaveAttribute('href','/black80');
- expect(screen.getByText(/RAND e Clube mensal não participam/)).toBeInTheDocument();
- expect(screen.getByText('R$47')).toBeInTheDocument();
+ expect(screen.queryByText(/RAND e Clube mensal não participam/)).toBeNull();
  expect(screen.getByRole('complementary')).toHaveStyle({background:'linear-gradient(110deg, #9d174d 0%, #db2777 45%, #ec4899 100%)'});
 });
 it.each(['/login','/quiz','/rand','/checkout/course/drinkeros-xperience','/app/login'])('covers public customer pages: %s',path=>{

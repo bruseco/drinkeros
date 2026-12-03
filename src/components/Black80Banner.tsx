@@ -28,7 +28,6 @@ export function Black80BannerContent({serverOffsetMs=0,onExpire,compactOnly=fals
    <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:shrink-0">
     <Black80Countdown serverOffsetMs={serverOffsetMs} onExpire={onExpire}/>
     <Link to="/black80" className="flex w-full items-center justify-center gap-3 rounded-xl bg-white px-7 py-3 text-sm font-black text-pink-900 shadow-lg transition hover:bg-pink-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto">VER OFERTAS <ArrowRight aria-hidden="true" className="h-5 w-5"/></Link>
-    <p className="text-center text-[11px] leading-snug text-pink-100">RAND e Clube mensal não participam.<br className="hidden sm:block"/>{' '}Clube anual por <strong className="text-white">R$47</strong>.</p>
    </div>
   </div>
  </aside></div>}
@@ -45,7 +44,7 @@ export function Black80BannerContent({serverOffsetMs=0,onExpire,compactOnly=fals
 export default function Black80Banner({member=false}:{member?:boolean}) {
  const campaign=useBlack80(),{pathname}=useLocation();
  // All customer-facing routes, including login, quiz, checkout and RAND.
- // On RAND the explicit exception remains visible; its price never changes.
+ // Pricing exclusions remain enforced by the server.
  if(!campaign.active || pathname.startsWith('/admin') || pathname.startsWith('/fechamentos') || (!member && (pathname==='/app'||pathname.startsWith('/app/'))))return null;
  return <Black80BannerContent key={pathname} compactOnly={pathname.replace(/\/+$/,'')==='/black80'} serverOffsetMs={campaign.serverOffsetMs} onExpire={campaign.refresh}/>;
 }

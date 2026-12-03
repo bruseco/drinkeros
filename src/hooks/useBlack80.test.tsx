@@ -1,0 +1,20 @@
+import {act,renderHook} from '@testing-library/react';
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+import {afterEach,it,expect,vi} from 'vitest';
+import type {ReactNode} from 'react';
+const rpc=vi.hoisted(()=>vi.fn());
+vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc}}));
+import {useBlack80} from './useBlack80';
+afterEach(()=>vi.useRealTimers());
+it('ends an already open offer at Brasilia midnight even when the browser clock differs',async()=>{
+ vi.useFakeTimers({toFake:['setTimeout','clearTimeout','Date']});
+ vi.setSystemTime(new Date('2026-12-05T20:00:00Z'));
+ rpc.mockResolvedValue({data:[{enabled:true,server_now:'2026-12-06T02:59:59Z'}],error:null});
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+ const {result,unmount}=renderHook(()=>useBlack80(),{wrapper:({children}:{children:ReactNode})=><QueryClientProvider client={client}>{children}</QueryClientProvider>});
+ await act(async()=>{await vi.advanceTimersByTimeAsync(1)});
+ expect(result.current.active).toBe(true);expect(result.current.price('course','example',497)).toBe(99.4);
+ await act(async()=>{await vi.advanceTimersByTimeAsync(1000)});
+ expect(result.current.active).toBe(false);expect(result.current.expired).toBe(true);expect(result.current.price('course','example',497)).toBe(497);
+ unmount();client.clear();
+});

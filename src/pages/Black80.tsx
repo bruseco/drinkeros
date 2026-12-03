@@ -20,7 +20,7 @@ export default function Black80() {
  }});
  return <main className="min-h-screen bg-background px-4 py-8 text-foreground"><div className="mx-auto max-w-6xl">
   <h1 className="sr-only">BLACK80 — Black Friday Drinkeros</h1>
-  {!campaign.active?<p role="status" className="mt-8">{campaign.loading?'Conferindo promoção…':'A promoção não está ativa. Os preços regulares continuam valendo.'}</p>:<>
+  {!campaign.active?<p role="status" className="mt-8">{campaign.loading?'Conferindo promoção…':campaign.expired?'Oferta BLACK80 encerrada. Os preços normais voltaram a valer.':'A promoção não está ativa. Os preços regulares continuam valendo.'}</p>:<>
    <img src={black80Hero} alt="Black Friday Drinkeros. BLACK80: 80% OFF nos cursos e e-books participantes. Clube anual por R$47. Até 5 de dezembro, às 23h59 de Brasília." width="1983" height="793" fetchPriority="high" className="block h-auto w-full rounded-2xl border border-pink-400/30" />
    <p className="sr-only">Desconto aplicado automaticamente. Oferta não cumulativa.</p>
    <section aria-labelledby="black80-club" className="relative mt-8 overflow-hidden rounded-3xl border border-purple-400/40 bg-gradient-to-br from-purple-950 via-purple-900 to-fuchsia-950 shadow-2xl shadow-purple-950/40">

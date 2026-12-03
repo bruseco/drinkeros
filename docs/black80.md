@@ -30,3 +30,8 @@ Para novas assinaturas anuais no cartão, o valor confirmado na contratação in
 - RAND não muda; mensal continua R$7; anual R$47.
 - Testes cobrem prazo de Brasília, flag desativada, não acumulação, preços SQL do quiz/anual, controle de acesso e repetição do checkout sem segunda cobrança.
 - Nenhum teste cria pagamento real.
+
+
+## Encerramento automático e banner — 03/12/2026
+
+Removida a observação de exclusões abaixo de Ver Ofertas no banner. As exclusões de preço continuam iguais no servidor. A promoção termina em 06/12/2026 às 00h00 de Brasília (03h00 UTC), conforme regra já instalada em black80_active(). Depois desse instante voltam as condições de preço anteriores à BLACK80. Não requer novo deploy de pagamentos. A página /black80 mostra Oferta BLACK80 encerrada; o hook usa o relógio do servidor e agenda nova renderização no prazo para páginas já abertas. Teste simula relógio local divergente e a virada, verificando preço antes/depois. Ajuste somente de interface, sem créditos Lovable.
