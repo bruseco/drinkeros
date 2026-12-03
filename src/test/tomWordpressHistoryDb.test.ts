@@ -22,11 +22,11 @@ it('reconciles all monthly previews with an independent decimal calculation, app
  const sales=(await db.query<WordpressTomSale>(`select item_id,order_id,order_date::text,product_id,product_name,amount_cents::int from tom_wordpress_sales`)).rows;
  const allocations=(await db.query<WordpressTomAllocation>('select * from tom_wordpress_allocations')).rows;
  const monthly=summarizeWordpressTom(sales,allocations);
- expect(monthly).toHaveLength(13);
- expect(monthly.reduce((n,m)=>n+m.commission_cents!,0)).toBe(274729);
+ expect(monthly).toHaveLength(11);
+ expect(monthly.reduce((n,m)=>n+m.commission_cents!,0)).toBe(216817);
  const sql=(await db.query<{month:string;commission:number}>(`with attributed as (
  select to_char(s.order_date,'YYYY-MM') as month_key,round(s.amount_cents::numeric*a.numerator/a.denominator) cents
- from tom_wordpress_sales s join tom_wordpress_allocations a using(product_id)
+ from tom_wordpress_sales s join tom_wordpress_allocations a using(product_id) where s.product_id <> '87452'
  ), monthly as (select month_key,sum(cents) cents from attributed group by month_key)
  select month_key as month,round((cents-round(cents*0.07))*0.15)::int commission from monthly order by month_key`)).rows;
  expect(monthly.map(m=>({month:m.month,commission:m.commission_cents}))).toEqual(sql);

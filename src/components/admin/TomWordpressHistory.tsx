@@ -1,3 +1,4 @@
+import { useAuth } from '@/contexts/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,8 +10,9 @@ const money = (c: number) => (c/100).toLocaleString('pt-BR',{style:'currency',cu
 const label = (m: string) => new Date(`${m}-15T12:00:00-03:00`).toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'America/Sao_Paulo'});
 
 export default function TomWordpressHistory() {
+  const {user} = useAuth();
   const query = useQuery({
-    queryKey: ['tom-wordpress-history'],
+    queryKey: ['tom-wordpress-history',user?.id], enabled: !!user,
     queryFn: async () => {
       const sales: WordpressTomSale[] = [];
       // Preserve completeness if subsequent imports exceed PostgREST's page limit.

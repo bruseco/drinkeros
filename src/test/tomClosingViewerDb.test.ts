@@ -1,0 +1,53 @@
+// @vitest-environment node
+import {Blob as NodeBlob} from 'node:buffer';
+import {readFileSync} from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
+import {beforeAll,afterAll,it,expect} from 'vitest';
+import {summarizeWordpressTom, type WordpressTomSale, type WordpressTomAllocation} from '../lib/tomWordpressHistory';
+let db:PGlite;
+const tom='80608f94-006d-4f9c-978a-2adf12966476';
+beforeAll(async()=>{
+ db=new PGlite({fsBundle:new NodeBlob([readFileSync('node_modules/@electric-sql/pglite/dist/pglite.data')]) as unknown as Blob});
+ await db.exec(`CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;CREATE SCHEMA auth;
+ CREATE TABLE auth.users(id uuid PRIMARY KEY,email text);
+ INSERT INTO auth.users VALUES('${tom}','contatogipsycocktails@gmail.com');
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT nullif(current_setting('test.uid',true),'')::uuid$$;
+ GRANT USAGE ON SCHEMA auth TO authenticated;GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+ CREATE FUNCTION has_role(uuid,text) RETURNS boolean LANGUAGE sql AS $$SELECT current_setting('test.admin',true)='yes'$$;
+ CREATE TABLE tom_financial_closings(month date,status text,draft_id uuid,synced_at timestamptz,paid_at timestamptz,carried_to date,report jsonb);
+ INSERT INTO tom_financial_closings VALUES('2026-05-01','draft',gen_random_uuid(),now(),null,null,'{"tom_cents":1090,"lines":[]}');
+ ALTER TABLE tom_financial_closings ENABLE ROW LEVEL SECURITY;
+ GRANT SELECT ON tom_financial_closings TO authenticated;
+ CREATE TABLE rand_financial_closings(secret text);INSERT INTO rand_financial_closings VALUES('RAND');
+ ALTER TABLE rand_financial_closings ENABLE ROW LEVEL SECURITY;GRANT SELECT ON rand_financial_closings TO authenticated;
+ SET test.admin='yes';`);
+ await db.exec(readFileSync('supabase/migrations/20261202100000_tom_wordpress_history.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261203123000_tom_closing_viewer.sql','utf8'));
+},30000);
+afterAll(async()=>{await db?.close()});
+it('lets only the assigned account consult Tom, without admin, RAND or write access',async()=>{
+ await db.exec(`SET ROLE authenticated;SET test.admin='no';SET test.uid='${tom}'`);
+ expect((await db.query<any>('select can_view_tom_closing() allowed')).rows[0].allowed).toBe(true);
+ expect((await db.query<any>('select view_tom_closings() reports')).rows[0].reports[0].report.tom_cents).toBe(1090);
+ expect((await db.query('select * from rand_financial_closings')).rows).toHaveLength(0);
+ expect((await db.query('select * from tom_financial_closings')).rows).toHaveLength(0);
+ expect((await db.query('select * from tom_wordpress_sales')).rows).toHaveLength(71);
+ expect((await db.query("select * from tom_wordpress_sales where product_id='87452'")).rows).toHaveLength(0);
+ await expect(db.exec("update tom_financial_closings set status='paid'")).rejects.toThrow('permission denied');
+ await expect(db.exec('insert into tom_closing_viewers values(gen_random_uuid(),now())')).rejects.toThrow('permission denied');
+ await expect(db.exec('update tom_wordpress_allocations set numerator=1')).rejects.toThrow('permission denied');
+ await db.exec("SET test.uid='11111111-1111-4111-8111-111111111111'");
+ expect((await db.query('select * from tom_wordpress_sales')).rows).toHaveLength(0);
+ await expect(db.query('select view_tom_closings()')).rejects.toThrow('Acesso negado');
+ await db.exec('RESET ROLE;SET ROLE anon');
+ await expect(db.query('select view_tom_closings()')).rejects.toThrow('permission denied');
+ await db.exec('RESET ROLE');
+});
+it('reproduces the corrected monthly history and preserves all raw source rows',async()=>{
+ const sales=(await db.query<WordpressTomSale>('select item_id,order_id,order_date::text,product_id,product_name,amount_cents::int from tom_wordpress_sales')).rows;
+ const allocations=(await db.query<WordpressTomAllocation>('select * from tom_wordpress_allocations')).rows;
+ expect(sales).toHaveLength(181);
+ const summary=summarizeWordpressTom(sales,allocations);
+ expect(summary.reduce((n,m)=>n+m.commission_cents!,0)).toBe(181744);
+ expect(summary.some(m=>m.needs_review)).toBe(false);
+});

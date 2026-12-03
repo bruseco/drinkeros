@@ -34,3 +34,10 @@ Esses registros não são novos pagamentos, não entram nos totais quitáveis e 
 O PDF OFERTA-Pacote-Drinkeros-2025-197.pdf fornecido pelo proprietário confirma que o produto WordPress 87452 não contém Mixologia Avançada nem DrinkDelivery. Os 110 itens brutos são preservados para auditoria, mas excluídos do resumo e comissão do Tom, mesmo que o cadastro atual volte a vinculá-los. A composição inferida anteriormente (797/2049) acima está invalidada. Não alterar acesso aos produtos no WordPress.
 
 A prévia WordPress corrigida é R$2.168,17; com os R$181,96 do painel novo até novembro, R$2.350,13. Continua provisória: os demais combos, taxas e estornos parciais seguem em revisão. Nenhuma quitação é registrada.
+
+
+## Consulta exclusiva do Tom — 03/12/2026
+
+Conta existente contatogipsycocktails@gmail.com, vinculada por ID exato à tabela tom_closing_viewers. Não concede user_roles, perfil administrativo ou acesso RAND. /admin redireciona à própria página /admin/fechamentos/tom, com visão somente leitura, sem menu administrativo e sem ações de atualização, custos ou quitação. Histórico WordPress disponível para essa conta via RLS; Pacote Drinkeros excluído. RPC específica view_tom_closings autoriza apenas membros da lista Tom e retorna somente demonstrativos Tom. RAND e usuários comuns não recebem acesso.
+
+Os valores históricos confirmados foram atualizados: Business e Business Black 1194/2588; Acesso Total 1194/3679 (demais conteúdos são bônus sem peso, RAND excluído). Prévia histórica após imposto 7% e comissão 15%: R$1.817,44. Somando painel novo até novembro R$181,96: R$1.999,40. Taxas e estornos antigos ainda precisam de conciliação; histórico permanece não quitável. Instalação da migração necessária antes da publicação da interface.

@@ -64,6 +64,7 @@ import AdminOrders from "./pages/admin/AdminOrders";
 import AdminTomFinancialClosings from "./pages/admin/AdminTomFinancialClosings";
 import AdminFinancialClosings from "./pages/admin/AdminFinancialClosings";
 import AdminClosingPartners from "./pages/admin/AdminClosingPartners";
+import { TomViewerScope } from "./pages/TomClosingViewer";
 import RandClosingViewer, { RandViewerScope } from "./pages/RandClosingViewer";
 import AdminNibo from "./pages/admin/AdminNibo";
 import AdminEmailSettings from "./pages/admin/AdminEmailSettings";
@@ -156,7 +157,7 @@ const App = () => (
           <QuizJourneyTracker />
           <FacebookPixel />
           <WhatsAppFloatingButton />
-          <RandViewerScope><Routes>
+          <TomViewerScope><RandViewerScope><Routes>
             {/* Public routes */}
             <Route path="/black80" element={<Black80 />} />
             <Route path="/" element={<RootRedirect />} />
@@ -286,7 +287,7 @@ const App = () => (
 
             {/* Catch all */}
             <Route path="*" element={<NotFound />} />
-          </Routes></RandViewerScope>
+          </Routes></RandViewerScope></TomViewerScope>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
