@@ -3213,6 +3213,22 @@ export type Database = {
         }
         Relationships: []
       }
+      tom_closing_viewers: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       tom_financial_closings: {
         Row: {
           base_revision: number
@@ -4639,6 +4655,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      can_view_tom_closing: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       claim_club_guest_checkout: {
         Args: {
           _amount: number
@@ -5469,6 +5489,7 @@ export type Database = {
         }[]
       }
       view_rand_closings: { Args: Record<PropertyKey, never>; Returns: Json }
+      view_tom_closings: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
       app_role: "super_admin" | "editor" | "viewer" | "parceiro"
