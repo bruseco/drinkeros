@@ -17,6 +17,9 @@ export function summarizeWordpressTom(sales: WordpressTomSale[], allocations: Wo
     if (seen.has(sale.item_id)) throw Error('Item do WordPress repetido.');
     seen.add(sale.item_id);
     if (!Number.isSafeInteger(sale.amount_cents) || sale.amount_cents < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(sale.order_date)) throw Error('Venda histórica inválida.');
+    // Oferta histórica Pacote Drinkeros 2025: não inclui cursos do Tom.
+    // Preserve os registros brutos para auditoria, sem incluí-los no repasse.
+    if (sale.product_id === '87452') continue;
     const allocation = weights.get(sale.product_id);
     const n = allocation?.numerator, d = allocation?.denominator;
     const valid = Number.isSafeInteger(n) && Number.isSafeInteger(d) && n! > 0 && d! >= n!;

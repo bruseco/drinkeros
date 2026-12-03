@@ -13,6 +13,13 @@ describe('WordPress Tom history',()=>{
   expect(m.commission_cents).toBeNull();expect(m.unresolved).toBe(1);
   expect(m.lines[0].commission_cents).toBe(1395);expect(m.lines[1].commission_cents).toBeNull();
  });
+ it('excludes Pacote Drinkeros even when the current catalog incorrectly assigns Tom a share',()=>{
+  const rows=[sale('1','2025-03-01'),sale('2','2025-03-01','87452',19700),sale('3','2025-04-01','87452',9700)];
+  const snapshot=JSON.stringify(rows);
+  const m=summarizeWordpressTom(rows,[...weights,{product_id:'87452',numerator:797,denominator:2049,basis:'cadastro atual incorreto',needs_review:true}]);
+  expect(m).toHaveLength(1);expect(m[0].commission_cents).toBe(1395);expect(m[0].gross_cents).toBe(10000);expect(m[0].orders).toBe(1);expect(m[0].lines).toHaveLength(1);
+  expect(JSON.stringify(rows)).toBe(snapshot);
+ });
  it('rejects duplicate source items and invalid monetary values',()=>{
   expect(()=>summarizeWordpressTom([sale('1','2025-03-01'),sale('1','2025-03-01')],weights)).toThrow('repetido');
   expect(()=>summarizeWordpressTom([sale('1','2025-03-01','direct',NaN)],weights)).toThrow('inválida');

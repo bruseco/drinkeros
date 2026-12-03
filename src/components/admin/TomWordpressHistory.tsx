@@ -28,7 +28,7 @@ export default function TomWordpressHistory() {
     },
   });
   return <Card><CardHeader><CardTitle>Histórico do WordPress · desde 28/02/2025</CardTitle>
-    <p className="text-sm text-muted-foreground">Pedidos concluídos posteriores à última planilha do Tom. Cada mês mostra as vendas e os produtos separadamente.</p>
+    <p className="text-sm text-muted-foreground">Pedidos concluídos posteriores à última planilha do Tom. Cada mês mostra as vendas e os produtos separadamente. Pacote Drinkeros não participa: a oferta histórica não inclui cursos do Tom.</p>
   </CardHeader><CardContent className="space-y-4">
     <p className="text-sm text-muted-foreground">A prévia desconta imposto de 7% da parcela dos cursos do Tom e calcula 15% sobre o restante. Marketing: R$ 0,00. Taxas de pagamento e estornos parciais ainda não conciliados. Rateios com base no cadastro atual precisam de revisão histórica. Estes registros ainda não entram nos repasses disponíveis para quitação.</p>
     {query.data?.length ? <div className="rounded-lg border p-4"><p className="font-semibold">Prévia do histórico · após imposto e sem marketing</p>

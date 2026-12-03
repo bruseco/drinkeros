@@ -27,3 +27,10 @@ A seção histórica na mesma tela mostra mês, pedidos, produtos, venda, parcel
 Avulsos usam 100% de atribuição. Business Black Boleto usa a referência de 46,13% da planilha anterior, sinalizada para revisão. Os outros combos usam os preços regulares e os vínculos do WordPress consultados em 02/12/2026, também sinalizados para revisão histórica. Business RAND: 1194/1591; Acesso total: 1194/5034; Pacote Drinkeros: 797/2049. Não são preços históricos comprovados. Acesso total usa os 13 componentes: Clássicos 697, Velho Guia 67, Temáticos 97, pacote 6 e-books 147, Workshop 97, Bartender 397, Coleção Verão 87, Bebida Decifrada 147, DrinkDelivery 397, Bar Eventos 997, Mixologia 797, Ingredientes 410 e Xperience 697. Pacote Drinkeros usa Velho Guia, Temáticos, pacote 6 e-books, Workshop, Bebida Decifrada, Mixologia e Xperience. Business RAND tem Mixologia, DrinkDelivery e Bartender no cadastro atual. Se um peso estiver ausente ou inválido, o total do mês fica incompleto, nunca zero.
 
 Esses registros não são novos pagamentos, não entram nos totais quitáveis e não alteram compras, acessos, CAPI, RAND ou demonstrativos acertados. A seção não aparece na visão do parceiro enquanto está em revisão. A comissão é arredondada sobre o saldo atribuído de cada mês após o imposto mensal; arredondamentos das linhas são apenas demonstrativos.
+
+
+## Correção da oferta histórica — 03/12/2026
+
+O PDF OFERTA-Pacote-Drinkeros-2025-197.pdf fornecido pelo proprietário confirma que o produto WordPress 87452 não contém Mixologia Avançada nem DrinkDelivery. Os 110 itens brutos são preservados para auditoria, mas excluídos do resumo e comissão do Tom, mesmo que o cadastro atual volte a vinculá-los. A composição inferida anteriormente (797/2049) acima está invalidada. Não alterar acesso aos produtos no WordPress.
+
+A prévia WordPress corrigida é R$2.168,17; com os R$181,96 do painel novo até novembro, R$2.350,13. Continua provisória: os demais combos, taxas e estornos parciais seguem em revisão. Nenhuma quitação é registrada.
