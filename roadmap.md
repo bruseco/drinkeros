@@ -22,6 +22,6 @@
 
 ## Instalação do carrinho (autorização de 12/12/2026)
 - [x] Confirmar commit 742daa68 e ler documentação; não executar plano antifraude.
-- [ ] Aplicar apenas 0008_multi_product_cart uma vez, com registro no ledger. Bloqueado: instalador adicionou cópia da migração já pendente e reverteu a transação por relação duplicada; inspeção confirmou 8 entradas aplicadas e 0008 pendente, sem objetos instalados. Precisa de aplicação da entrada existente sem gerar cópia.
-- [ ] Instalar somente as seis funções autorizadas após a migração; aguardando instalação das tabelas.
-- [ ] Validar permissões e GET com enabled=false após instalação; consultas confirmaram ausência das três tabelas e das três RPCs. Sem cobranças ou publicação.
+- [x] Aplicar 0008_multi_product_cart uma vez pelo runner normal, seguida da no-op autorizada 0009_sync_pending_multi_product_cart; ambas registradas no ledger, preservando as oito entradas anteriores.
+- [x] Instalar somente cart-checkout, mercadopago-webhook, nibo-sync-payment, tom-financial-closing, rand-financial-closing e process-refund, com funções e helpers idênticos ao commit 742daa68.
+- [x] Validar três tabelas com RLS, três RPCs exclusivas de service_role e SELECT somente do dono para pedidos/itens; enabled=false, GET 200 com version:1 e POST sem sessão 503 sem gerar pedido. Sem cobranças, ativação ou publicação.

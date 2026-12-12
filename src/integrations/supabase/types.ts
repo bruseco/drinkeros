@@ -113,6 +113,110 @@ export type Database = {
         }
         Relationships: []
       }
+      cart_order_items: {
+        Row: {
+          amount_cents: number
+          id: string
+          order_id: string
+          product_id: string
+          product_name: string
+          product_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          id?: string
+          order_id: string
+          product_id: string
+          product_name: string
+          product_type: string
+        }
+        Update: {
+          amount_cents?: number
+          id?: string
+          order_id?: string
+          product_id?: string
+          product_name?: string
+          product_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cart_order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "cart_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cart_orders: {
+        Row: {
+          approved_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          items: NonNullable<Json>
+          payment_id: string | null
+          preference_status: string
+          preference_url: string | null
+          quote_id: string
+          refund_cents: number
+          request_id: string
+          status: string
+          total_cents: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          items: NonNullable<Json>
+          payment_id?: string | null
+          preference_status?: string
+          preference_url?: string | null
+          quote_id: string
+          refund_cents?: number
+          request_id: string
+          status?: string
+          total_cents: number
+          user_id: string
+        }
+        Update: {
+          approved_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          items?: NonNullable<Json>
+          payment_id?: string | null
+          preference_status?: string
+          preference_url?: string | null
+          quote_id?: string
+          refund_cents?: number
+          request_id?: string
+          status?: string
+          total_cents?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      cart_settings: {
+        Row: {
+          enabled: boolean
+          singleton: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          singleton?: boolean
+        }
+        Update: {
+          enabled?: boolean
+          singleton?: boolean
+        }
+        Relationships: []
+      }
       certificate_layout_settings: {
         Row: {
           date_font_size: number
@@ -4754,6 +4858,15 @@ export type Database = {
       }
       count_daily_views: { Args: { _user_id: string }; Returns: number }
       count_weekly_views: { Args: { _user_id: string }; Returns: number }
+      create_cart_order: {
+        Args: {
+          _items: Json
+          _quote_id: string
+          _request_id: string
+          _user_id: string
+        }
+        Returns: string
+      }
       delete_favorite_list: {
         Args: { p_collection_id: string }
         Returns: undefined
@@ -4764,6 +4877,15 @@ export type Database = {
           clube_intro_eligible_until: string
           clube_intro_revealed_at: string
         }[]
+      }
+      fulfill_cart_order: {
+        Args: {
+          _order_id: string
+          _paid_at: string
+          _payment_id: string
+          _total_cents: number
+        }
+        Returns: undefined
       }
       get_ab_test_config: {
         Args: { _page_key: string }
@@ -5273,6 +5395,15 @@ export type Database = {
       }
       recalc_yearly_winner_stats: {
         Args: { _winner_id: string }
+        Returns: undefined
+      }
+      record_cart_refund: {
+        Args: {
+          _order_id: string
+          _paid_at: string
+          _payment_id: string
+          _refund_cents: number
+        }
         Returns: undefined
       }
       record_engagement_prompt: {
