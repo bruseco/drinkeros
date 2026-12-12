@@ -1,3 +1,5 @@
+import CartShop from '@/components/cart/CartShop';
+import CartPage, { CartProvider, CartShortcut } from '@/components/cart/Cart';
 import Black80 from './pages/Black80';
 import Black80Banner from './components/Black80Banner';
 import QuizOfferPage from './pages/quiz/QuizOfferPage';
@@ -151,7 +153,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <AuthProvider>
+        <AuthProvider><CartProvider><CartShortcut />
           <ScrollToTop />
           <Black80Banner />
           <QuizJourneyTracker />
@@ -205,6 +207,8 @@ const App = () => (
             <Route path="/bartender-a-bordo" element={<BartenderABordo />} />
             <Route path="/bebida-decifrada" element={<BebidaDecifrada />} />
             <Route path="/ebook/:slug" element={<EbookLanding />} />
+            <Route path="/loja" element={<CartShop />} />
+            <Route path="/carrinho" element={<CartPage />} />
             <Route path="/checkout/:productType/:slug" element={<Checkout />} />
 
             {/* Dynamic package landing pages - must be after static routes */}
@@ -288,7 +292,7 @@ const App = () => (
             {/* Catch all */}
             <Route path="*" element={<NotFound />} />
           </Routes></RandViewerScope></TomViewerScope>
-        </AuthProvider>
+        </CartProvider></AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

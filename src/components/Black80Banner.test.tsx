@@ -1,10 +1,11 @@
-import {afterEach,it,expect,vi} from 'vitest';
+import {beforeEach,afterEach,it,expect,vi} from 'vitest';
 import {act,cleanup,render,screen} from '@testing-library/react';
 import {MemoryRouter} from 'react-router-dom';
 import Black80Banner from './Black80Banner';
 const m=vi.hoisted(()=>({active:true}));
 vi.mock('@/hooks/useBlack80',()=>({useBlack80:()=>({active:m.active})}));
-afterEach(()=>{cleanup();m.active=true});
+beforeEach(()=>{vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-11-28T12:00:00Z'));});
+afterEach(()=>{cleanup();m.active=true;vi.useRealTimers()});
 it('shows the campaign and catalog link without exclusion notes',()=>{
  render(<MemoryRouter initialEntries={['/app']}><Black80Banner member/></MemoryRouter>);
  expect(screen.getByRole('link',{name:/VER OFERTAS/})).toHaveAttribute('href','/black80');

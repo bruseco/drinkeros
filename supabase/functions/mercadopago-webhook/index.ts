@@ -1,3 +1,4 @@
+import { verifyCartPayment } from '../_shared/cart.ts';
 import { paidMonthlyPeriod } from "../_shared/clubMonthly.ts";
 // Webhook do Mercado Pago: recebe notificações de pagamento, busca detalhes via API,
 // registra evento e libera acesso ao produto (curso/ebook/combo/pacote) quando approved.
@@ -40,11 +41,17 @@ async function recordPurchase(supabase: any, p: {
   buyerEmail?: string | null;
   buyerName?: string | null;
   userWasCreated?: boolean;
+  recordedCart?: boolean;
 }) {
   if (!p.transactionId || !(p.amountPaid > 0)) return;
-  const { data: recorded } = await supabase.from("purchases").select("user_was_created").eq("gateway","mercado_pago").eq("transaction_id",p.transactionId).maybeSingle();
+  const { data: recorded } = await supabase.from("purchases").select("user_was_created,status").eq("gateway","mercado_pago").eq("transaction_id",p.transactionId).maybeSingle();
   const buyerWasCreated = !!p.userWasCreated || recorded?.user_was_created === true;
-  const { error } = await supabase.from("purchases").upsert(
+  if(p.recordedCart && recorded?.status!=='approved')return;
+  // Cart access + financial header were committed atomically. Enrich only;
+  // never turn a concurrently refunded charge back into an approved purchase.
+  const { error } = p.recordedCart ? await supabase.from('purchases').update({
+    metadata:p.metadata||{},buyer_email:p.buyerEmail??null,buyer_name:p.buyerName??null,
+  }).eq('gateway','mercado_pago').eq('transaction_id',p.transactionId).eq('status','approved') : await supabase.from("purchases").upsert(
     {
       user_id: p.userId,
       product_id: p.productId ?? null,
@@ -62,6 +69,7 @@ async function recordPurchase(supabase: any, p: {
     },
     { onConflict: "gateway,transaction_id" },
   );
+  if(error&&p.recordedCart)throw error;
   if (error) console.error("[mp-webhook] purchases-upsert-error", error);
 
   // Dispara Purchase via Meta Conversions API (server-side, à prova de adblock/ITP)
@@ -480,6 +488,41 @@ serve(async (req) => {
     if (!payResp.ok) {
       console.error("[mp-webhook] failed to fetch payment:", payment);
       return new Response(JSON.stringify({ ok: false }), { status: 200, headers: corsHeaders });
+    }
+
+    // Cart orders never fall through to the legacy single-product parser.
+    if (String(payment?.external_reference || '').startsWith('cart:')) {
+      try {
+        const orderId=String(payment.external_reference).slice(5);
+        const result=await supabase.from('cart_orders').select('*').eq('id',orderId).single();
+        if(result.error)throw result.error;
+        const order=result.data;
+        verifyCartPayment(order,payment);
+        const refunded=Math.round(Number(payment.transaction_amount_refunded||0)*100);
+        if(refunded>0||['refunded','charged_back'].includes(payment.status)){
+          const amount=payment.status==='charged_back'||payment.status==='refunded'?order.total_cents:refunded;
+          if(amount>order.total_cents||amount<0)throw Error('Invalid cart refund');
+          const updated=await supabase.rpc('record_cart_refund',{_order_id:order.id,_payment_id:String(payment.id),_refund_cents:amount,_paid_at:payment.date_approved});
+          if(updated.error)throw updated.error;
+          console.warn('[mp-webhook] cart_refund_access_review_required',{order_id:order.id,payment_id:String(payment.id)});
+          return new Response(JSON.stringify({ok:true,refund:true}),{headers:corsHeaders});
+        }
+        if(payment.status!=='approved')return new Response(JSON.stringify({ok:true,status:payment.status}),{headers:corsHeaders});
+        const grant=await supabase.rpc('fulfill_cart_order',{_order_id:order.id,_payment_id:String(payment.id),_total_cents:order.total_cents,_paid_at:payment.date_approved});
+        if(grant.error)throw grant.error;
+        const buyer=await supabase.auth.admin.getUserById(order.user_id);
+        if(buyer.error)throw buyer.error;
+        await recordPurchase(supabase,{
+          userId:order.user_id,recordedCart:true,productType:'cart',productName:order.items.map((l:any)=>l.name).join(' + '),
+          amountPaid:order.total_cents/100,currency:'BRL',status:'approved',transactionId:String(payment.id),
+          buyerEmail:buyer.data.user?.email,metadata:{app:'drinkeros',cart_order_id:order.id,payment_method:payment.payment_method_id==='pix'?'pix':'card'},
+        });
+        return new Response(JSON.stringify({ok:true,cart:true}),{headers:corsHeaders});
+      } catch(error) {
+        console.error('[mp-webhook] cart-fulfillment-failed',error);
+        // Retryable. Never acknowledge a cart whose atomic grant did not finish.
+        return new Response(JSON.stringify({ok:false}),{status:500,headers:corsHeaders});
+      }
     }
 
     const status = payment?.status; // approved, pending, rejected, refunded, etc.

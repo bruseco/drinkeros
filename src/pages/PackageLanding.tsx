@@ -1,3 +1,4 @@
+import { AddToCart } from '@/components/cart/Cart';
 import {useBlack80} from '@/hooks/useBlack80';
 import React, { useEffect } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
@@ -201,6 +202,7 @@ const PackageLanding: React.FC = () => {
                   <><ShoppingCart className="mr-2 h-5 w-5" /> Comprar agora</>
                 )}
               </Button>
+              {packageSlug && <div className="mt-3"><AddToCart type={isCourse?"course":isEbook?"ebook":"package"} slug={packageSlug} /></div>}
               <div className="flex items-center justify-center gap-2 mt-4 text-xs text-muted-foreground">
                 <CheckCircle2 className="h-4 w-4 text-green-600" /> Pagamento seguro via Mercado Pago
               </div>

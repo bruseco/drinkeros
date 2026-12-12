@@ -1,3 +1,4 @@
+import { cartPartnerAllocation, verifyCartPayment } from '../_shared/cart.ts';
 import { serve } from 'https://deno.land/std@0.190.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.2';
 import { brMonth, calculateRandClosing, normalizeMpPayment, type RandPayment } from '../_shared/randClosing.ts';
@@ -66,7 +67,10 @@ serve(async req => {
     const carryMonths = (pending ?? []).filter(c => Number(c.report.net_cents) < 0).map(c => String(c.month).slice(0, 7));
     const purchases = await allRows('purchases', 'transaction_id', q => q
       .eq('gateway', 'mercado_pago').eq('product_type', 'combo').eq('product_id', combo.id));
+    const cartOrders=await allRows('cart_orders','id,payment_id,items,total_cents');
+    const cartShares=new Map(cartOrders.map(o=>[o.id,cartPartnerAllocation(o.items,'rand')] as const).filter(([,a])=>a.numerator>0));
     const known = new Set<string>(purchases.map(p => String(p.transaction_id)));
+    for(const o of cartOrders)if(o.payment_id&&cartShares.has(o.id))known.add(String(o.payment_id));
     const ids = new Set<string>([...known, ...balances.map(b => String(b.payment_id))]);
     for (const closing of pending ?? []) {
       if (carryMonths.includes(String(closing.month).slice(0, 7))) {
@@ -82,7 +86,8 @@ serve(async req => {
       return response.json();
     };
     const matchesRand = (p: Record<string, any>) =>
-      (p.metadata?.product_type === 'combo' && p.metadata?.product_id === combo.id)
+      (p.metadata?.app==='drinkeros' && String(p.external_reference??'').startsWith('cart:') && cartShares.has(String(p.external_reference).slice(5)))
+      || (p.metadata?.product_type === 'combo' && p.metadata?.product_id === combo.id)
       || String(p.external_reference ?? '').startsWith(`combo:${combo.id}:`);
 
     // Search the gateway as well as the local canonical purchase history, so a
@@ -125,7 +130,14 @@ serve(async req => {
       if (!recognized.has(String(p.id)) && (!p.date_approved ||
         (brMonth(String(p.date_approved)) !== month && !carryMonths.includes(brMonth(String(p.date_approved)))))) continue;
       const normalized = normalizeMpPayment(p);
-      if (normalized) payments.push(normalized);
+      if (normalized) {
+        const allocation=String(p.external_reference??'').startsWith('cart:')?cartShares.get(String(p.external_reference).slice(5)):null;
+        if(allocation){
+          verifyCartPayment(cartOrders.find(o=>o.id===String(p.external_reference).slice(5))!,p);
+          const share=(n:number)=>Math.round(n*allocation.numerator/allocation.denominator);
+          payments.push({...normalized,gross_cents:share(normalized.gross_cents),refund_cents:share(normalized.refund_cents),fee_cents:share(normalized.fee_cents)});
+        }else payments.push(normalized);
+      }
     }
     for (const b of balances.filter(b => b.month <= month)) {
       if (!payments.some(p => p.payment_id === b.payment_id)) {

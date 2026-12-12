@@ -1,3 +1,4 @@
+import { cartPartnerAllocation, verifyCartPayment } from '../_shared/cart.ts';
 import { serve } from 'https://deno.land/std@0.190.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.2';
 import { brMonth, calculateTomClosing, normalizeMpPayment, type TomPayment, type TomAllocation, allocateTomPayment } from '../_shared/tomClosing.ts';
@@ -87,10 +88,17 @@ serve(async req => {
     for(const b of balances)if(b.allocation)snapshots.set(b.payment_id,b.allocation);
     // Independent monthly statements; unpaid months remain separate in the history.
     const carryMonths:string[]=[];
+    const cartOrders=await allRows('cart_orders','id,payment_id,items,total_cents');
+    const cartKeys=new Map<string,string>();
+    for(const order of cartOrders){
+      const allocation=cartPartnerAllocation(order.items,'tom');
+      if(allocation.numerator>0){const key='cart:'+order.id;allocations.set(key,allocation);cartKeys.set(order.id,key);}
+    }
     const purchases = await allRows('purchases', 'id,transaction_id,product_type,product_id', q => q.eq('gateway','mercado_pago').in('product_type',['course','combo']));
     const relevant=purchases.filter(p=>p.product_type==='course'?target.has(p.product_id):targetCombos.has(p.product_id));
     const products = new Map<string,string>();
     for(const p of relevant){const key=p.product_type+':'+p.product_id;const old=products.get(String(p.transaction_id));if(old&&old!==key)throw Error('Um pagamento está vinculado a produtos diferentes.');products.set(String(p.transaction_id),key);}
+    for(const order of cartOrders)if(order.payment_id&&cartKeys.has(order.id))products.set(String(order.payment_id),cartKeys.get(order.id)!);
     const known = new Set<string>(products.keys());
     const ids = new Set<string>([...known,...balances.map(b=>String(b.payment_id))]);
     const raw = new Map<string, Record<string, any>>();
@@ -102,6 +110,7 @@ serve(async req => {
       return response.json();
     };
     const productKey=(p:Record<string,any>):string|null=>{
+      if(p.metadata?.app==='drinkeros'&&String(p.external_reference??'').startsWith('cart:')){const order=cartOrders.find(o=>o.id===String(p.external_reference).slice(5));if(!order)return null;verifyCartPayment(order,p);return cartKeys.get(order.id)??null;}
       const type=p.metadata?.product_type,id=p.metadata?.product_id;
       if(type==='course'&&target.has(id)||type==='combo'&&targetCombos.has(id))return type+':'+id;
       const ref=String(p.external_reference??'').split(':');

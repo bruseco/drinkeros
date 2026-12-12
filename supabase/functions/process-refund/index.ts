@@ -112,6 +112,11 @@ serve(async (req) => {
       }
     } else if (provider === 'mercadopago') {
       if (!mpRef) throw new Error('Pagamento Mercado Pago sem ID de transação — não é possível estornar pelo gateway');
+      // This legacy action refunds the ENTIRE gateway payment (no amount body).
+      // A cart payment contains other products: never use this per-access action.
+      const cart = await supabase.from('cart_orders').select('id').eq('payment_id', mpRef).maybeSingle();
+      if (cart.error) throw new Error('Não foi possível conferir o pedido antes do estorno.');
+      if (cart.data) throw new Error('Esta cobrança reúne vários produtos no carrinho. Faça o estorno do pedido no Mercado Pago e revise os acessos; este botão não estorna um item isolado.');
       const mpToken = Deno.env.get('MERCADOPAGO_ACCESS_TOKEN');
       if (!mpToken) throw new Error('MERCADOPAGO_ACCESS_TOKEN não configurado');
       const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${mpRef}/refunds`, {

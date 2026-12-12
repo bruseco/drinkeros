@@ -627,6 +627,10 @@ serve(async (req) => {
           .order("created_at", { ascending: false }).limit(200),
       ]);
 
+      const cartLines=await supabase.from("cart_orders").select("cart_order_items(id)").eq("status","approved").gte("approved_at",since);
+      if(cartLines.error)throw cartLines.error;
+      for(const order of cartLines.data||[])for(const line of order.cart_order_items||[])collected.push(`cartline:${line.id}`);
+
       const [courses, ebooks, combos, packages, vips] = pulls.map((r) => r.data || []) as Array<Array<{ id: string }>>;
       for (const r of courses) collected.push(`course:${r.id}`);
       for (const r of ebooks) collected.push(`ebook:${r.id}`);

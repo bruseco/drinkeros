@@ -1,3 +1,4 @@
+import { AddToCart } from '@/components/cart/Cart';
 import {useBlack80} from '@/hooks/useBlack80';
 import GuaranteeNote from "@/components/landing/GuaranteeNote";
 import React, { useEffect, useRef, useState } from 'react';
@@ -940,8 +941,9 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
             </p>
           )}
 
-          <div className="flex justify-center">
+          <div className="flex flex-col items-center justify-center gap-3">
             <CTAButton size="lg">{ctaHero}</CTAButton>
+            <div className="mt-3">{!coupon && <AddToCart type={checkoutPath?.includes("/combo/")?"combo":"course"} slug={slug} />}</div>
           </div>
 
           {instructorSrc && (

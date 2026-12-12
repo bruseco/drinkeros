@@ -6,6 +6,7 @@ export function purchaseDestination(productType?: string): string | null {
 
 // Account and login URLs may only select a known internal purchase section.
 export function accountDestination(value: string | null): string {
+  if (value === '/carrinho') return value;
   if (value === '/clube/boas-vindas') return value;
   if (value === '/clube-receitas') return value;
   if (value === '/pv-clube' || value === '/pv-clube-b') return '/pv-clube-b';
