@@ -55,7 +55,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     },
     staleTime: 60000,
     retry: false,
-    enabled: !demo,
+    enabled: !demo && /^\/(black80|carrinho)\/?$/.test(location.pathname),
   });
   useEffect(() => {
     try {
@@ -112,7 +112,8 @@ export function AddToCart({
   slug: string;
 }) {
   const cart = useCart();
-  if (!cart.enabled) return null;
+  const location = useLocation();
+  if (!cart.enabled || !/^\/black80\/?$/.test(location.pathname)) return null;
   const added = cart.state.items.some(
     (i) => i.type === type && i.slug === slug,
   );
@@ -135,15 +136,7 @@ export function AddToCart({
 export function CartShortcut() {
   const cart = useCart(),
     location = useLocation();
-  if (
-    !cart.enabled ||
-    location.pathname.startsWith("/admin") ||
-    location.pathname.startsWith("/checkout") ||
-    location.pathname === "/carrinho" ||
-    (location.pathname === "/rand/obrigado" &&
-      location.search.includes("demo=1"))
-  )
-    return null;
+  if (!cart.enabled || !/^\/black80\/?$/.test(location.pathname)) return null;
   return (
     <Link
       to="/carrinho"
@@ -245,7 +238,7 @@ export default function CartPage() {
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex justify-between">
           <Link to="/app">← Voltar à plataforma</Link>
-          <Link to="/loja">Continuar comprando →</Link>
+          <Link to="/black80">Continuar comprando →</Link>
         </div>
         <h1 className="text-3xl font-bold">Seu carrinho</h1>
         {!cart.enabled ? (

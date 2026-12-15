@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import CartPage, { CartProvider } from "./Cart";
+import CartPage, { CartProvider, CartShortcut, AddToCart } from "./Cart";
 const m = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "buyer" } }),
@@ -124,4 +124,19 @@ it("does not trust an approved redirect if server status is pending", async () =
   expect(
     JSON.parse(localStorage.getItem("drinkeros:cart:v1")!).items,
   ).toHaveLength(2);
+});
+
+function showCartControls(path:string){
+ return render(<MemoryRouter initialEntries={[path]}><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><CartProvider><CartShortcut/><AddToCart type="course" slug="a"/></CartProvider></QueryClientProvider></MemoryRouter>);
+}
+it.each(['/','/app','/rand','/mixologia-avancada','/ebook/guia','/checkout/course/a','/loja'])('keeps the cart out of individual shopping routes: %s',async path=>{
+ showCartControls(path);
+ expect(screen.queryByRole('button')).toBeNull();
+ expect(screen.queryByRole('link',{name:/Carrinho/})).toBeNull();
+ expect(m.invoke).not.toHaveBeenCalled();
+});
+it.each(['/black80','/black80/'])('allows the campaign to add products and open the cart: %s',async path=>{
+ showCartControls(path);
+ await screen.findByRole('button',{name:'No carrinho'});
+ expect(screen.getByRole('link',{name:/Carrinho/})).toHaveAttribute('href','/carrinho');
 });

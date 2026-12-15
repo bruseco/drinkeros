@@ -1,4 +1,3 @@
-import { AddToCart } from '@/components/cart/Cart';
 import {useBlack80} from '@/hooks/useBlack80';
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams, Navigate } from 'react-router-dom';
@@ -422,7 +421,6 @@ const EbookLanding: React.FC = () => {
                 </>
               )}
             </button>
-            {!isOwned && slug && <div className="mt-3"><AddToCart type="ebook" slug={slug} /></div>}
 
             {!user && (
               <p className="mt-4 text-xs text-white/50">

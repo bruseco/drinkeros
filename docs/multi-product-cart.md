@@ -1,6 +1,6 @@
 # Carrinho: produtos e assinatura
 
-Rotas: `/loja` e `/carrinho`. Botões nas páginas de cursos, e-books e pacotes. O carrinho local guarda somente produtos e a escolha do Clube. A conta é exigida antes do pagamento para vincular todos os acessos ao mesmo comprador.
+Entrada do carrinho somente na campanha `/black80`; resumo em `/carrinho`. `/loja` redireciona para `/black80`. Nas páginas individuais de cursos, e-books e pacotes permanece a compra direta, sem botão ou atalho de carrinho. A campanha encerrada continua encerrada e não oferece produtos com desconto. O carrinho local guarda somente produtos e a escolha do Clube. A conta é exigida antes do pagamento para vincular todos os acessos ao mesmo comprador.
 
 ## Comportamento
 
