@@ -135,8 +135,16 @@ it.each(['/','/app','/rand','/mixologia-avancada','/ebook/guia','/checkout/cours
  expect(screen.queryByRole('link',{name:/Carrinho/})).toBeNull();
  expect(m.invoke).not.toHaveBeenCalled();
 });
-it.each(['/black80','/black80/'])('allows the campaign to add products and open the cart: %s',async path=>{
+it.each(['/black80','/black80/','/produtos','/produtos/'])('allows the campaign to add products and open the cart: %s',async path=>{
  showCartControls(path);
  await screen.findByRole('button',{name:'No carrinho'});
  expect(screen.getByRole('link',{name:/Carrinho/})).toHaveAttribute('href','/carrinho');
+});
+
+it('preserves catalog provenance through login and quote requests',async()=>{
+ showCartControls('/produtos');await screen.findByRole('button',{name:'No carrinho'});
+ await waitFor(()=>expect(JSON.parse(localStorage.getItem('drinkeros:cart:v1')!).promotion).toBe('catalog20'));
+ cleanup();show();await screen.findByText('Total dos produtos: R$ 30,00');
+ expect(m.invoke.mock.calls.some(([,o])=>o.body?.action==='quote'&&o.body.promotion==='catalog20')).toBe(true);
+ expect(screen.getByRole('link',{name:'Continuar comprando →'})).toHaveAttribute('href','/produtos');
 });

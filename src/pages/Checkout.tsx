@@ -76,6 +76,7 @@ export default function Checkout() {
   if(quizRequested)return <QuizCheckout/>;
   if(productType==='club'&&slug==='clube-mensal-b')return <GuestClubCheckout monthly/>;
   if(productType==='club'&&slug==='clube-anual'){
+    if(new URLSearchParams(window.location.search).get('promo')==='catalog20')return <GuestClubCheckout/>;
     if(guest===null)return <div className="min-h-screen flex items-center justify-center"><Loader2 className="animate-spin"/></div>;
     if(guest)return <GuestClubCheckout/>;
   }

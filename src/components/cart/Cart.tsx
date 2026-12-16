@@ -19,13 +19,14 @@ import {
   type CartLine,
 } from "../../../supabase/functions/_shared/cart";
 const KEY = "drinkeros:cart:v1";
-type State = { items: CartSelection[]; club: boolean };
+type State = { items: CartSelection[]; club: boolean; promotion?: "catalog20" };
 function restore(): State {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || "{}");
     return {
       items: v.items?.length ? parseCart(v.items) : [],
       club: v.club === true,
+      ...(v.promotion==="catalog20"?{promotion:"catalog20" as const}:{}),
     };
   } catch {
     return { items: [], club: false };
@@ -34,6 +35,10 @@ function restore(): State {
 const Context = createContext<{
   state: State;
   enabled: boolean;
+  catalogReady:boolean;
+  catalogPromotion:boolean;
+  annualBase:number;
+  annualPrice:number;
   add: (item: CartSelection) => void;
   remove: (item: CartSelection) => void;
   club: (value: boolean) => void;
@@ -51,12 +56,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const r = await supabase.functions.invoke("cart-checkout", {
         method: "GET",
       });
-      return !r.error && r.data?.enabled === true;
+      if(r.error)throw r.error;
+      return r.data;
     },
-    staleTime: 60000,
+    staleTime: 10000,
+    refetchInterval:30000,
     retry: false,
-    enabled: !demo && /^\/(black80|carrinho)\/?$/.test(location.pathname),
+    enabled: !demo && /^\/(black80|produtos|carrinho)\/?$/.test(location.pathname),
   });
+  useEffect(()=>{if(/^\/produtos\/?$/.test(location.pathname))setState(s=>s.promotion==="catalog20"?s:{...s,promotion:"catalog20"});},[location.pathname]);
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
@@ -68,7 +76,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     <Context.Provider
       value={{
         state,
-        enabled: capability.data === true,
+        enabled: capability.data?.enabled === true,
+        catalogReady:capability.data?.catalog20?.ready===true,
+        catalogPromotion:capability.data?.catalog20?.enabled===true,
+        annualBase:capability.data?.catalog20?.club_annual_base??197,
+        annualPrice:capability.data?.catalog20?.club_annual_price??197,
         add: (item) =>
           setState((s) => {
             if (
@@ -103,7 +115,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     </Context.Provider>
   );
 }
-const useCart = () => useContext(Context)!;
+export const useCart = () => useContext(Context)!;
 export function AddToCart({
   type,
   slug,
@@ -113,7 +125,7 @@ export function AddToCart({
 }) {
   const cart = useCart();
   const location = useLocation();
-  if (!cart.enabled || !/^\/black80\/?$/.test(location.pathname)) return null;
+  if (!cart.enabled || !/^\/(black80|produtos)\/?$/.test(location.pathname)) return null;
   const added = cart.state.items.some(
     (i) => i.type === type && i.slug === slug,
   );
@@ -136,7 +148,7 @@ export function AddToCart({
 export function CartShortcut() {
   const cart = useCart(),
     location = useLocation();
-  if (!cart.enabled || !/^\/black80\/?$/.test(location.pathname)) return null;
+  if (!cart.enabled || !/^\/(black80|produtos)\/?$/.test(location.pathname)) return null;
   return (
     <Link
       to="/carrinho"
@@ -151,12 +163,11 @@ const money = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 async function request(body: Record<string, unknown>) {
   const r = await supabase.functions.invoke("cart-checkout", { body });
-  if (r.error || r.data?.error)
-    throw Error(
-      r.data?.error ||
-        "Não foi possível consultar o carrinho. Tente novamente.",
-    );
-  return r.data;
+  let payload=r.data;
+  if(r.error){try{payload=await (r.error as any).context.json();}catch{}}
+  if (r.error || payload?.error)
+    throw Error(payload?.error || "Não foi possível consultar o carrinho. Tente novamente.");
+  return payload;
 }
 export default function CartPage() {
   const cart = useCart(),
@@ -166,14 +177,14 @@ export default function CartPage() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [requestId, setRequestId] = useState(() => crypto.randomUUID());
-  const key = JSON.stringify(cart.state.items);
+  const key = JSON.stringify([cart.state.items,cart.state.promotion]);
   const quote = useQuery<{
     items: CartLine[];
     total_cents: number;
     quote_id: string;
   }>({
     queryKey: ["cart-quote", user?.id, key],
-    queryFn: () => request({ action: "quote", items: cart.state.items }),
+    queryFn: () => request({ action: "quote", items: cart.state.items,...(cart.state.promotion?{promotion:cart.state.promotion}:{}) }),
     enabled: cart.enabled && !!user && cart.state.items.length > 0 && !orderId,
     retry: false,
   });
@@ -219,6 +230,7 @@ export default function CartPage() {
         action: "pay",
         items: cart.state.items,
         quote_id: quote.data.quote_id,
+        ...(cart.state.promotion?{promotion:cart.state.promotion}:{}),
         request_id: id,
       });
       if (r.paid || r.review) window.location.assign(`/carrinho?pedido=${r.order_id}`);
@@ -238,7 +250,7 @@ export default function CartPage() {
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex justify-between">
           <Link to="/app">← Voltar à plataforma</Link>
-          <Link to="/black80">Continuar comprando →</Link>
+          <Link to={cart.state.promotion?"/produtos":"/black80"}>Continuar comprando →</Link>
         </div>
         <h1 className="text-3xl font-bold">Seu carrinho</h1>
         {!cart.enabled ? (

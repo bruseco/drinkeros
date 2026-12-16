@@ -1,3 +1,4 @@
+import ProductsCatalog from '@/pages/ProductsCatalog';
 import CartPage, { CartProvider, CartShortcut } from '@/components/cart/Cart';
 import Black80 from './pages/Black80';
 import Black80Banner from './components/Black80Banner';
@@ -206,7 +207,8 @@ const App = () => (
             <Route path="/bartender-a-bordo" element={<BartenderABordo />} />
             <Route path="/bebida-decifrada" element={<BebidaDecifrada />} />
             <Route path="/ebook/:slug" element={<EbookLanding />} />
-            <Route path="/loja" element={<Navigate to="/black80" replace />} />
+            <Route path="/loja" element={<Navigate to="/produtos" replace />} />
+            <Route path="/produtos" element={<ProductsCatalog />} />
             <Route path="/carrinho" element={<CartPage />} />
             <Route path="/checkout/:productType/:slug" element={<Checkout />} />
 

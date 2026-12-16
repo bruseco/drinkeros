@@ -26,6 +26,7 @@ function fixture(vip = false) {
     })),
     combo_ebooks: [],
     course_packages: [],
+    cart_settings:[{singleton:true,enabled:true,catalog20_enabled:true}],
     user_plans: [{ user_id: "buyer", discount_intro_started_at: null }],
   };
   const db = {
@@ -51,6 +52,7 @@ function fixture(vip = false) {
           return q;
         },
         maybeSingle: async () => ({ data: result[0] || null, error: null }),
+        single: async () => ({ data: result[0] || null, error: null }),
         then: (resolve: any) =>
           Promise.resolve({ data: result, error: null }).then(resolve),
       };
@@ -93,4 +95,19 @@ it("refuses to sell a course twice through its combo", async () => {
       { type: "course", slug: "mixologia-avancada" },
     ]),
   ).rejects.toThrow("repetidos");
+});
+
+it('only applies the public catalog promotion when requested and active on the server',async()=>{
+ const {db,rows}=fixture();
+ const picks=[{type:'course',slug:'mixologia-avancada',price:1,discount:99}];
+ expect((await quoteCart(db,'buyer',picks)).total_cents).toBe(79700);
+ expect((await quoteCart(db,'buyer',picks,'catalog20')).total_cents).toBe(63760);
+ rows.cart_settings[0].catalog20_enabled=false;
+ expect((await quoteCart(db,'buyer',picks,'catalog20')).total_cents).toBe(79700);
+ await expect(quoteCart(db,'buyer',picks,'discount99')).rejects.toThrow('Promoção inválida');
+});
+it('does not discount the Business package or stack 20% over a VIP price',async()=>{
+ const f=fixture();f.rows.combos[0].slug='pacote-business';
+ expect((await quoteCart(f.db,'buyer',[{type:'combo',slug:'pacote-business'}],'catalog20')).total_cents).toBe(49700);
+ const v=fixture(true);expect((await quoteCart(v.db,'buyer',[{type:'course',slug:'mixologia-avancada'}],'catalog20')).total_cents).toBe(15940);
 });

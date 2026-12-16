@@ -1,3 +1,4 @@
+import { CATALOG20, CATALOG_CLUB_ANNUAL_BASE, catalog20Price, loadCatalog20 } from '../_shared/catalog20.ts';
 import {loadBlack80, black80Price, black80Active} from '../_shared/black80.ts';
 import {recordClubAbAttribution} from '../_shared/clubAbAttribution.ts';
 import { approvedInvoice, guestCanActivate, guestTokenHash, validGuestToken } from '../_shared/clubGuest.ts';
@@ -28,7 +29,7 @@ export async function handleGuestCheckout(req:Request,{admin,mpToken,supabaseUrl
    if(!response.ok)throw Error('Confirmação em processamento. Aguarde alguns instantes.');
   };
   const read=async()=>{const result=await admin.from('club_guest_checkouts').select('*').eq('token_hash',hash).maybeSingle();if(result.error)throw result.error;return result.data;};
-  const quote=async()=>{
+  const regularQuote=async()=>{
    if(monthly)return {price:7,billing_months:1};
    const campaign=await loadBlack80(admin);
    if(black80Active(campaign))return {price:47};
@@ -38,6 +39,12 @@ export async function handleGuestCheckout(req:Request,{admin,mpToken,supabaseUrl
    if(error)throw error;
    if(data?.user_id)throw Error('Faça login para usar a oferta vinculada à sua conta.');
    return {price:data?.expires_at&&new Date(data.expires_at).getTime()>Date.now()?87:197};
+  };
+  const quote=async()=>{
+   const current=await regularQuote();
+   if(monthly || body.promotion!==CATALOG20)return current;
+   const enabled=await loadCatalog20(admin);
+   return {...current,price:catalog20Price('club','clube-anual',CATALOG_CLUB_ANNUAL_BASE,current.price,enabled)};
   };
   if(action==='quote')return json(await quote());
   let row=await read();
@@ -71,7 +78,7 @@ export async function handleGuestCheckout(req:Request,{admin,mpToken,supabaseUrl
     }
     const external_reference=`club-guest:${row.id}:${monthly?'clube':'clube-anual'}`;
     const payer=body.formData.payer;
-    const payload=method==='card'?{reason:monthly?'Clube dos Drinkeros · Mensal':'Clube dos Drinkeros · Anual',external_reference,payer_email:email,card_token_id:body.formData.token,auto_recurring:{frequency:monthly?1:12,frequency_type:'months',transaction_amount:price,currency_id:'BRL'},back_url:`${site}/checkout/club/${monthly?'clube-mensal-b':'clube-anual'}`,status:'authorized'}:{transaction_amount:price,description:'Clube dos Drinkeros · Anual',payment_method_id:'pix',external_reference,payer:{email,identification:payer.identification},notification_url:`${supabaseUrl}/functions/v1/mercadopago-webhook`,metadata:{product_type:'club',product_id:'club',product_slug:'clube-anual',access_period_days:'365',buyer_email:email,buyer_name:[payer.first_name,payer.last_name].filter(Boolean).join(' '),buyer_cpf:payer.identification?.number||'',guest_checkout_id:row.id}};
+    const payload=method==='card'?{reason:monthly?'Clube dos Drinkeros · Mensal':'Clube dos Drinkeros · Anual',external_reference,payer_email:email,card_token_id:body.formData.token,auto_recurring:{frequency:monthly?1:12,frequency_type:'months',transaction_amount:price,currency_id:'BRL'},back_url:`${site}/checkout/club/${monthly?'clube-mensal-b':'clube-anual'}${!monthly&&body.promotion===CATALOG20?'?promo=catalog20':''}`,status:'authorized'}:{transaction_amount:price,description:'Clube dos Drinkeros · Anual',payment_method_id:'pix',external_reference,payer:{email,identification:payer.identification},notification_url:`${supabaseUrl}/functions/v1/mercadopago-webhook`,metadata:{product_type:'club',product_id:'club',product_slug:'clube-anual',access_period_days:'365',buyer_email:email,buyer_name:[payer.first_name,payer.last_name].filter(Boolean).join(' '),buyer_cpf:payer.identification?.number||'',guest_checkout_id:row.id}};
     const recheck=await quote();
     if(recheck.price!==price){await admin.from('club_guest_checkouts').update({status:'failed'}).eq('id',row.id);return json({error:'A oferta expirou. Confira o novo preço antes de pagar.',code:'public_club_price_changed',amount:recheck.price},409);}
     const created=await mp(method==='card'?'/preapproval':'/v1/payments',{method:'POST',headers:{'X-Idempotency-Key':row.id},body:JSON.stringify(payload)});

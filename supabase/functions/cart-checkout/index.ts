@@ -1,3 +1,4 @@
+import { CATALOG20_PERCENT, CATALOG_CLUB_ANNUAL_BASE, catalog20Price } from "../_shared/catalog20.ts";
 import { cartRecovery } from "../_shared/cart.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
@@ -20,11 +21,11 @@ serve(async (req) => {
     );
     const setting = await db
       .from("cart_settings")
-      .select("enabled")
+      .select("enabled,catalog20_enabled")
       .eq("singleton", true)
       .single();
     const enabled = !setting.error && setting.data?.enabled === true;
-    if (req.method === "GET") return json({ enabled, version: 1 });
+    if (req.method === "GET") return json({ enabled, version: 2, catalog20:{ready:!setting.error,enabled:enabled&&setting.data?.catalog20_enabled===true,percent:CATALOG20_PERCENT,club_annual_base:CATALOG_CLUB_ANNUAL_BASE,club_annual_price:catalog20Price('club','clube-anual',CATALOG_CLUB_ANNUAL_BASE,CATALOG_CLUB_ANNUAL_BASE,enabled&&setting.data?.catalog20_enabled===true)} });
     if (!enabled)
       return json({ error: "O carrinho ainda não está disponível." }, 503);
     const token = (req.headers.get("authorization") || "").replace(
@@ -78,7 +79,7 @@ serve(async (req) => {
       });
     }
     if (!["quote", "pay"].includes(body.action)) throw Error("Ação inválida.");
-    const quote = await quoteCart(db, user.id, body.items);
+    const quote = await quoteCart(db, user.id, body.items, body.promotion);
     if (body.action === "quote") return json(quote);
     if (body.quote_id !== quote.quote_id)
       return json(

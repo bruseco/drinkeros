@@ -1,3 +1,4 @@
+import CatalogPromotionControl from '@/components/catalog/CatalogPromotionControl';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCombos, useDeleteCombo } from '@/hooks/useCombos';
@@ -42,6 +43,7 @@ const AdminProdutos: React.FC = () => {
         </Button>
       </div>
 
+      <CatalogPromotionControl />
       {isLoading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />

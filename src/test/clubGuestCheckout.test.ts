@@ -3,11 +3,11 @@ import {handleGuestCheckout} from '../../supabase/functions/club-guest-checkout/
 import {approvedInvoice,guestCanActivate} from '../../supabase/functions/_shared/clubGuest';
 const token='a'.repeat(64);
 const baseRow={id:'00000000-0000-0000-0000-000000000001',token_hash:token,email:'buyer@example.com',method:'card',amount:97,status:'pending',mp_id:'pre-1',created_at:new Date().toISOString(),last_checked_at:null,activation_claimed_at:null};
-function setup({campaign=false,row=baseRow as any,purchase=null as any,user=null as any,claimed=true,offer={user_id:null,expires_at:new Date(Date.now()+900000).toISOString()},invoices=[] as any[]}={}){
+function setup({catalog=false,campaign=false,row=baseRow as any,purchase=null as any,user=null as any,claimed=true,offer={user_id:null,expires_at:new Date(Date.now()+900000).toISOString()},invoices=[] as any[]}={}){
  let current=row;let activations=0;const updates:any[]=[];
  const admin={from:vi.fn((table:string)=>{
   let operation='select',changes:any=null;
-  const q:any={select:()=>q,eq:()=>q,is:()=>q,gte:()=>q,order:()=>q,limit:()=>q,update:(value:any)=>{operation='update';changes=value;return q},maybeSingle:async()=>({data:table==='club_guest_checkouts'?current:table==='clube_public_offers'?offer:purchase,error:null}),then:(resolve:any)=>{if(operation==='update'){updates.push(changes);current={...current,...changes};return Promise.resolve(resolve({data:[{id:current.id}],error:null}))}return Promise.resolve(resolve({data:[],error:null}))}};return q;
+  const q:any={select:()=>q,eq:()=>q,is:()=>q,gte:()=>q,order:()=>q,limit:()=>q,update:(value:any)=>{operation='update';changes=value;return q},single:async()=>({data:{enabled:true,catalog20_enabled:catalog},error:null}),maybeSingle:async()=>({data:table==='club_guest_checkouts'?current:table==='clube_public_offers'?offer:purchase,error:null}),then:(resolve:any)=>{if(operation==='update'){updates.push(changes);current={...current,...changes};return Promise.resolve(resolve({data:[{id:current.id}],error:null}))}return Promise.resolve(resolve({data:[],error:null}))}};return q;
  }),rpc:vi.fn(async(name,args)=>{if(name==='public_black80_campaign')return {data:[{enabled:campaign}],error:null};if(!current)current={...baseRow,amount:name==='claim_club_monthly_checkout'?7:args?._amount||97,billing_months:name==='claim_club_monthly_checkout'?1:12};return{data:[{claimed}],error:null}}),auth:{admin:{getUserById:vi.fn(async()=>({data:{user},error:null})),updateUserById:vi.fn(async()=>{activations++;return{error:null}})}}};
  const gateway=vi.fn(async(input:any,init:any)=>{const url=String(input);if(url.includes('/preapproval/search'))return new Response(JSON.stringify({results:[]}),{status:200});if(url.includes('/authorized_payments/search'))return new Response(JSON.stringify({results:invoices}),{status:200});if(url.includes('/mercadopago-webhook'))return new Response('{}',{status:200});if(init?.method==='POST')return new Response(JSON.stringify({id:'pre-1',status:'authorized'}),{status:200});return new Response('{}',{status:200})});
  vi.stubGlobal('fetch',gateway);vi.stubGlobal('AbortSignal',{timeout:()=>undefined});
@@ -103,4 +103,18 @@ it('quotes and creates one annual R$47 subscription during BLACK80 while monthly
   await s.request({action:'create',method:'card',expected_amount:47});
   expect(posts()).toHaveLength(1);expect(s.activations).toBe(0);
  }finally{vi.useRealTimers()}
+});
+
+it.each(['card','pix'])('charges the catalog annual price for %s while its manual flag is on',async method=>{
+ const s=setup({row:null,catalog:true});
+ expect((await s.request({action:'quote',promotion:'catalog20'})).body.price).toBe(157.6);
+ const result=await s.request({action:'create',method,promotion:'catalog20',expected_amount:157.6,formData:{token:'fake-card',payer:{email:'buyer@example.com'}}});
+ expect(result.body.status).toBe('pending');
+ const call=s.gateway.mock.calls.find(([url,init])=>init?.method==='POST'&&!String(url).includes('/mercadopago-webhook'))!;
+ const payload=JSON.parse(call[1].body as string);expect(method==='card'?payload.auto_recurring.transaction_amount:payload.transaction_amount).toBe(157.6);if(method==='card')expect(payload.back_url).toContain('promo=catalog20');
+});
+it('rejects an expired catalog amount before charging and never discounts monthly Club',async()=>{
+ const off=setup({row:null,catalog:false});const response=await off.request({action:'create',method:'card',promotion:'catalog20',expected_amount:157.6,formData:{token:'fake',payer:{email:'buyer@example.com'}}});
+ expect(response.status).toBe(409);expect(response.body.amount).toBe(197);expect(off.gateway).not.toHaveBeenCalled();
+ const monthly=setup({row:null,catalog:true});expect((await monthly.request({action:'quote',promotion:'catalog20',billing_plan:'monthly-b'})).body.price).toBe(7);
 });

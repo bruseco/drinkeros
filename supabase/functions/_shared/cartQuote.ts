@@ -1,3 +1,4 @@
+import { CATALOG20, catalog20Price, loadCatalog20 } from "./catalog20.ts";
 import { black80Price, loadBlack80 } from "./black80.ts";
 import { parseCart, cartTotal, type CartLine } from "./cart.ts";
 const tables = {
@@ -11,8 +12,17 @@ async function read(query: any) {
   if (r.error) throw r.error;
   return r.data;
 }
-export async function quoteCart(db: any, userId: string, selection: unknown) {
+export async function quoteCart(
+  db: any,
+  userId: string,
+  selection: unknown,
+  promotion?: unknown,
+) {
   const picks = parseCart(selection);
+  if (promotion !== undefined && promotion !== CATALOG20)
+    throw Error("Promoção inválida.");
+  const catalogActive =
+    promotion === CATALOG20 ? await loadCatalog20(db) : false;
   const plan = await read(db.rpc("get_user_plan_v2", { _user_id: userId }));
   const vip = ["socio", "vitalicio"].includes(plan);
   const intro = vip
@@ -64,7 +74,13 @@ export async function quoteCart(db: any, userId: string, selection: unknown) {
         : Math.round(base * (1 - percent / 100) * 100) / 100
       : base;
     const amount = Math.round(
-      black80Price(pick.type, pick.slug, base, normal, campaign) * 100,
+      catalog20Price(
+        pick.type,
+        pick.slug,
+        base,
+        black80Price(pick.type, pick.slug, base, normal, campaign),
+        catalogActive,
+      ) * 100,
     );
     let numerator = pick.type === "course" && target.has(product.id) ? 1 : 0,
       denominator = 1;
@@ -144,7 +160,9 @@ export async function quoteCart(db: any, userId: string, selection: unknown) {
           .select("package_id")
           .in("course_id", courseIds),
       );
-      keys.push(...new Set<string>(modules.map((m: any) => `package:${m.package_id}`)));
+      keys.push(
+        ...new Set<string>(modules.map((m: any) => `package:${m.package_id}`)),
+      );
     }
     for (const key of keys) {
       if (included.has(key))

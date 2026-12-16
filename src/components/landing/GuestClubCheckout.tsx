@@ -1,6 +1,6 @@
 import {clubCheckoutVariant} from '@/lib/clubAbCheckout';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { initMercadoPago, Payment, CardPayment } from '@mercadopago/sdk-react';
 import { ArrowLeft, CheckCircle2, Copy, Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
@@ -12,7 +12,9 @@ const STORAGE='drinkeros:club-guest-attempt:v1';
 function newToken(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');}
 type Result={status?:string;amount?:number;email?:string;can_activate?:boolean;pix?:{qr_code:string;qr_code_base64:string}};
 export default function GuestClubCheckout({monthly=false}:{monthly?:boolean}){
- const storage=monthly?STORAGE+':monthly-b':STORAGE;
+ const [params]=useSearchParams();
+ const promotion=!monthly&&params.get('promo')==='catalog20'?'catalog20':undefined;
+ const storage=monthly?STORAGE+':monthly-b':promotion?STORAGE+':catalog20':STORAGE;
  const navigate=useNavigate();
  const token=useRef('');
  const [ready,setReady]=useState(false),[amount,setAmount]=useState<number|null>(null),[method,setMethod]=useState<'card'|'pix'>('card');
@@ -20,12 +22,12 @@ export default function GuestClubCheckout({monthly=false}:{monthly?:boolean}){
  const [result,setResult]=useState<Result>({}),[password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
  const submitting=useRef(false);
  const call=useCallback(async(action:string,extra:Record<string,unknown>={})=>{
-  const {data,error}=await supabase.functions.invoke('club-guest-checkout',{body:{action,checkout_token:token.current,public_offer_token:publicClubOfferToken(),...(monthly?{billing_plan:'monthly-b'}:{}),...extra}});
+  const {data,error}=await supabase.functions.invoke('club-guest-checkout',{body:{action,checkout_token:token.current,public_offer_token:publicClubOfferToken(),...(monthly?{billing_plan:'monthly-b'}:{}),...(promotion?{promotion}:{}),...extra}});
   let payload=data;
   if(error){try{payload=await (error as any).context.json()}catch{/* Network errors preserve the attempt for reconciliation. */}}
   if(error||payload?.error){const failure=new Error(payload?.error||'Não foi possível consultar o pagamento. Aguarde e tente atualizar o status.');Object.assign(failure,{code:payload?.code,amount:payload?.amount});throw failure;}
   return payload;
- },[monthly]);
+ },[monthly,promotion]);
  const accept=useCallback((next:Result)=>{setResult(previous=>({...previous,...next}));if(next.amount)setAmount(Number(next.amount));setError('');},[]);
  useEffect(()=>{
   let cancelled=false;
@@ -78,7 +80,7 @@ export default function GuestClubCheckout({monthly=false}:{monthly?:boolean}){
  };
  const paid=result.status==='paid'||result.status==='activated';
  return <main className="min-h-screen bg-white text-gray-900 px-4 py-7">
-  <header className="max-w-4xl mx-auto flex items-center justify-between mb-9"><Link to="/clube-receitas" className="flex items-center gap-2 text-sm"><ArrowLeft size={17}/>Voltar</Link><img src={logo} alt="Drinkeros" className="h-7 w-auto"/><ShieldCheck className="text-green-700"/></header>
+  <header className="max-w-4xl mx-auto flex items-center justify-between mb-9"><Link to={promotion?"/produtos":"/clube-receitas"} className="flex items-center gap-2 text-sm"><ArrowLeft size={17}/>Voltar</Link><img src={logo} alt="Drinkeros" className="h-7 w-auto"/><ShieldCheck className="text-green-700"/></header>
   <section className="max-w-lg mx-auto bg-white rounded-2xl p-5 sm:p-8 text-gray-900">
    <h1 className="text-2xl font-bold mb-2">{paid?'Pagamento confirmado':'Entre para o Clube'}</h1>
    {!paid&&<><p className="text-sm text-gray-600">Pague primeiro. Defina sua senha depois da confirmação.</p>{amount===null?<p role="status" className="text-lg font-semibold mt-5 mb-1">Confirmando valor…</p>:<p className="text-4xl font-bold mt-5 mb-1">R$ {amount}{monthly?' / mês':''}</p>}<p className="text-sm text-gray-500 mb-6">{monthly?'Receitas em vídeo, xaropes e organizador de festas — acesso enquanto sua assinatura estiver ativa.':'Receitas em vídeo, xaropes e organizador de festas — tudo liberado por 12 meses.'}</p></>}
