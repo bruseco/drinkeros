@@ -203,15 +203,18 @@ export type Database = {
       }
       cart_settings: {
         Row: {
+          catalog20_enabled: boolean
           enabled: boolean
           singleton: boolean
         }
         ComputedFields: never
         Insert: {
+          catalog20_enabled?: boolean
           enabled?: boolean
           singleton?: boolean
         }
         Update: {
+          catalog20_enabled?: boolean
           enabled?: boolean
           singleton?: boolean
         }
@@ -4718,6 +4721,12 @@ export type Database = {
       ab_increment_visit: {
         Args: { _page_key: string; _variant: string }
         Returns: undefined
+      }
+      admin_catalog20_settings: {
+        Args: { p_enabled?: boolean }
+        Returns: {
+          enabled: boolean
+        }[]
       }
       admin_get_ebook_file_url: { Args: { _ebook_id: string }; Returns: string }
       admin_orders: {
