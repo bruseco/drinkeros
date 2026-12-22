@@ -1,3 +1,4 @@
+import { readRandOfferAssignment } from '@/lib/randOfferExperiment';
 import {useBlack80} from '@/hooks/useBlack80';
 import QuizCheckout from './quiz/QuizCheckout';
 import {clubCheckoutVariant} from '@/lib/clubAbCheckout';
@@ -447,9 +448,14 @@ function RegisteredCheckout() {
         return;
       }
 
+      const checkoutParams = new URLSearchParams(window.location.search);
+      const randAssignment = productType === 'combo' && product.slug === 'rand'
+        ? readRandOfferAssignment(checkoutParams.get('rand_variant'), checkoutParams.get('rand_visitor'))
+        : undefined;
+
       // Pix (Clube ou produto avulso) ou Cartão de produto avulso → pagamento único
       const { data, error } = await supabase.functions.invoke("create-mp-payment", {
-        body: { product_type: productType, slug: product.slug, formData, fiscal: fiscalData, club_ab_variant:isClub&&publicOfferRequested?clubCheckoutVariant():undefined, coupon_token: couponToken || undefined,
+        body: { ...randAssignment, product_type: productType, slug: product.slug, formData, fiscal: fiscalData, club_ab_variant:isClub&&publicOfferRequested?clubCheckoutVariant():undefined, coupon_token: couponToken || undefined,
           expected_amount:finalPrice,public_offer_token:publicOfferRequested?publicClubOfferToken():undefined },
       });
       if (error) {

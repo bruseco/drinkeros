@@ -1,6 +1,7 @@
+import { assignRandOffer, randOfferExperiment } from '@/lib/randOfferExperiment';
 import {useBlack80} from '@/hooks/useBlack80';
 import GuaranteeNote from "@/components/landing/GuaranteeNote";
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Accordion,
@@ -260,10 +261,13 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
   }, [searchParams, toast, funnelPageKey]);
 
   // Funil: pageview
+  const randAssignment = useMemo(() => funnelPageKey === 'rand' ? assignRandOffer() : undefined, [funnelPageKey]);
+  const randMetadata = useMemo(() => randAssignment ? { rand_experiment: randOfferExperiment, ...randAssignment } : undefined, [randAssignment]);
+
   useEffect(() => {
     if (!funnelPageKey) return;
-    import('@/lib/funnelTracking').then(m => m.trackFunnel(funnelPageKey, 'pageview'));
-  }, [funnelPageKey]);
+    import('@/lib/funnelTracking').then(m => m.trackFunnel(funnelPageKey, 'pageview', { metadata: randMetadata }));
+  }, [funnelPageKey, randMetadata]);
 
   // Hero video: starts muted (autoplay policy), unmute on first user interaction
   const heroVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -475,7 +479,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
   const trackGiftFunnel = () => {
     if (!funnelPageKey) return;
     import('@/lib/funnelTracking').then(m =>
-      m.trackFunnel(funnelPageKey, 'offer_1_revealed', { amountCents: Math.round(finalPrice * 100) }),
+      m.trackFunnel(funnelPageKey, 'offer_1_revealed', { amountCents: Math.round(finalPrice * 100), metadata: randMetadata }),
     );
   };
 
@@ -582,6 +586,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
     : displayPrice ?? finalPrice;
 
   // CTA verde animado só depois que o valor chegou no preço final
+  const showRandOfferVariant = randAssignment?.rand_variant === 'b' && giftRevealed && giftEnabled;
   const ctaGreenClass = giftEnabled && !pricePulsing ? 'cl-cta-green-dark' : 'cl-cta-green';
   // Gradiente verde para o preço final (R$297) após o desconto
   const priceGradient = pricePulsing
@@ -609,7 +614,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
           m.trackFunnelAsync(
             funnelPageKey,
             hasCoupon ? 'checkout_2_started' : 'checkout_1_started',
-            { amountCents: Math.round(shownPrice * 100) },
+            { amountCents: Math.round(shownPrice * 100), metadata: randMetadata },
           ),
           new Promise((r) => setTimeout(r, 1500)),
         ]);
@@ -623,9 +628,13 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
       const token = coupon?.token || (() => {
         try { return sessionStorage.getItem(`offer-coupon:${slug}`) || ''; } catch { return ''; }
       })();
-      window.location.href = token
-        ? `${target}${target.includes('?') ? '&' : '?'}c=${encodeURIComponent(token)}`
-        : target;
+      const checkoutUrl = new URL(target, window.location.origin);
+      if (token) checkoutUrl.searchParams.set('c', token);
+      if (randAssignment) {
+        checkoutUrl.searchParams.set('rand_variant', randAssignment.rand_variant);
+        checkoutUrl.searchParams.set('rand_visitor', randAssignment.rand_visitor);
+      }
+      window.location.href = checkoutUrl.href;
       return;
 
     } catch (err: any) {
@@ -1461,6 +1470,14 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
 
             </div>
 
+            {showRandOfferVariant && (
+              <div className="mx-auto mb-5 max-w-lg text-center">
+                <h3 className="text-xl font-bold">Aprenda os drinks clássicos com Rand Bartender</h3>
+                <p className="mt-2 text-sm text-white/80">Conheça o preparo, o papel de cada destilado e as histórias por trás dos coquetéis.</p>
+                <p className="mt-2 font-semibold">Inclui o curso Clássicos &amp; Destilados e 12 meses de Clube dos Drinkeros.</p>
+              </div>
+            )}
+
             {/* Oferta VIP agora aparece como banner flutuante (VipFloatingBanner) */}
 
             <div className="flex justify-center mb-6">
@@ -1477,7 +1494,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
                   </span>
                 ) : (
                   <span className="relative z-10 inline-flex items-center gap-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">
-                    <Check className="h-16 w-16 sm:h-20 sm:w-20" strokeWidth={3} /> {ctaCheckout}
+                    <Check className="h-16 w-16 sm:h-20 sm:w-20" strokeWidth={3} /> {showRandOfferVariant ? `Quero o curso + Clube por ${formatBRL(finalPrice)}` : ctaCheckout}
                   </span>
                 )}
               </button>

@@ -1,3 +1,4 @@
+import { randPaymentAttribution } from '../_shared/randOfferAttribution.ts';
 import { verifyCartPayment } from '../_shared/cart.ts';
 import { paidMonthlyPeriod } from "../_shared/clubMonthly.ts";
 // Webhook do Mercado Pago: recebe notificações de pagamento, busca detalhes via API,
@@ -769,7 +770,10 @@ serve(async (req) => {
       status: "approved",
       transactionId: String(paymentId),
       niboOrderId: accessRow?.id ? `${productType}:${accessRow.id}` : null,
-      metadata: { payment_method: payment?.payment_method_id === "pix" ? "pix" : "card" },
+      metadata: {
+        payment_method: payment?.payment_method_id === "pix" ? "pix" : "card",
+        ...randPaymentAttribution(productType, metadata.product_slug, metadata, true),
+      },
       buyerEmail: payerEmail,
       buyerName: payerName,
       userWasCreated: resolved.wasCreated,
