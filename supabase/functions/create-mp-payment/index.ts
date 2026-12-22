@@ -268,6 +268,12 @@ serve(async (req) => {
     const payerEmail = formData?.payer?.email || userEmail || "comprador@drinkeros.com";
 
 
+    const randAttribution = product_type === 'combo' && product.slug === 'rand'
+      && (body.rand_variant === 'a' || body.rand_variant === 'b')
+      && typeof body.rand_visitor === 'string' && /^[a-f0-9-]{36}$/i.test(body.rand_visitor)
+      ? { rand_experiment: 'rand-offer-v1', rand_variant: body.rand_variant, rand_visitor: body.rand_visitor }
+      : {};
+
     // Monta body do pagamento conforme método
     const isPix = formData.payment_method_id === "pix";
     const paymentBody: Record<string, unknown> = {
@@ -282,6 +288,7 @@ serve(async (req) => {
       notification_url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/mercadopago-webhook`,
       statement_descriptor: "DRINKEROS",
       metadata: {
+        ...randAttribution,
         ...(quizQuote?{...quizQuote.attribution,quiz_session_id:quizQuote.session_id,quiz_product:quizQuote.product,quiz_path:quizQuote.path}:{}),
         product_type,
         product_id: product.id,

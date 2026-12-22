@@ -769,7 +769,12 @@ serve(async (req) => {
       status: "approved",
       transactionId: String(paymentId),
       niboOrderId: accessRow?.id ? `${productType}:${accessRow.id}` : null,
-      metadata: { payment_method: payment?.payment_method_id === "pix" ? "pix" : "card" },
+      metadata: {
+        payment_method: payment?.payment_method_id === "pix" ? "pix" : "card",
+        ...(productType === "combo" && metadata.product_slug === "rand" && metadata.rand_experiment === "rand-offer-v1"
+          ? { rand_experiment: metadata.rand_experiment, rand_variant: metadata.rand_variant, rand_visitor: metadata.rand_visitor }
+          : {}),
+      },
       buyerEmail: payerEmail,
       buyerName: payerName,
       userWasCreated: resolved.wasCreated,
