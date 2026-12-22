@@ -1,3 +1,4 @@
+import {useRandTimedOffer} from '@/hooks/useRandTimedOffer';
 import RandInstallmentPrice from '@/components/landing/RandInstallmentPrice';
 import { randOfferContext, randOfferExperiment } from '@/lib/randOfferExperiment';
 import {useBlack80} from '@/hooks/useBlack80';
@@ -264,6 +265,8 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
   // Funil: pageview
   const previewParam = searchParams.get('previa');
   const { previewVariant: randPreview, assignment: randAssignment } = useMemo(() => randOfferContext(funnelPageKey, previewParam), [funnelPageKey, previewParam]);
+  const randDirectOffer = (randPreview ?? randAssignment?.rand_variant) === 'b';
+  const randTimed = useRandTimedOffer({enabled:randDirectOffer,visitor:randAssignment?.rand_visitor,preview:!!randPreview});
   const randMetadata = useMemo(() => randAssignment ? { rand_experiment: randOfferExperiment, ...randAssignment } : undefined, [randAssignment]);
 
   useEffect(() => {
@@ -381,7 +384,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
   const black80 = useBlack80();
   const black80Eligible = black80.active && !['rand','classicos-destilados'].includes(slug);
   const vipFinalPrice = isVip ? getVipPriceFor(slug, basePrice, vip.percent) : basePrice;
-  const finalPrice = black80.price(checkoutPath?.includes('/combo/')?'combo':'course',slug,basePrice,coupon ? Math.min(coupon.price, vipFinalPrice) : vipFinalPrice);
+  const finalPrice = randDirectOffer && !combo ? 497 : randTimed.price(black80.price(checkoutPath?.includes('/combo/')?'combo':'course',slug,basePrice,coupon ? Math.min(coupon.price, vipFinalPrice) : vipFinalPrice));
 
   // Parcelamento com juros do cliente (Mercado Pago: 4,49% a.m. compostos)
   const INSTALLMENT_RATE = 0.0449;
@@ -392,7 +395,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
   const installments = installmentValue.toFixed(2).replace('.', ',');
 
   /* ===== Presente de desconto (preço oficial → preço real animado) ===== */
-  const giftEnabled = !!giftOfficialPrice && giftOfficialPrice > finalPrice && !isVip && !coupon && (!black80.active || ['rand','classicos-destilados'].includes(slug));
+  const giftEnabled = !randDirectOffer && !!giftOfficialPrice && giftOfficialPrice > finalPrice && !isVip && !coupon && (!black80.active || ['rand','classicos-destilados'].includes(slug));
   const giftStorageKey = `gift-reveal:${slug}`;
   const [giftRevealed, setGiftRevealed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -415,6 +418,22 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
   });
   const priceAnchorRef = useRef<HTMLDivElement | null>(null);
   const giftSeenRef = useRef(false);
+
+  // B exposes its offer directly; count a reveal when the loaded price is seen,
+  // without creating a fake gift interaction or a lead submission.
+  useEffect(() => {
+    if (!randDirectOffer || !randTimed.ready || randPreview || !combo || !funnelPageKey || !priceAnchorRef.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      import('@/lib/funnelTracking').then(m => m.trackFunnel(funnelPageKey, 'offer_1_revealed', {
+        amountCents: Math.round(finalPrice * 100), metadata: randMetadata,
+      }));
+    }, { threshold: 0.4 });
+    observer.observe(priceAnchorRef.current);
+    return () => observer.disconnect();
+  }, [randDirectOffer, randTimed.ready, randPreview, combo, funnelPageKey, finalPrice, randMetadata]);
+
 
   // Abre o presente quando a área de preço entra na tela (com 1s de delay)
   useEffect(() => {
@@ -566,7 +585,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
   /* ===== Segunda animação: 297 → 197 quando o cupom do e-mail é válido ===== */
   const couponAnimatedRef = useRef(false);
   useEffect(() => {
-    if (!coupon || couponAnimatedRef.current) return;
+    if (randDirectOffer || !coupon || couponAnimatedRef.current) return;
     couponAnimatedRef.current = true;
     setPricePulsing(false);
     setDisplayPrice(coupon.previousPrice);
@@ -578,17 +597,17 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
     }, 900);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coupon]);
+  }, [coupon, randDirectOffer]);
 
   // Preço exibido na seção de oferta
-  const shownPrice = black80.active && !['rand','classicos-destilados'].includes(slug) ? finalPrice : coupon
+  const shownPrice = randDirectOffer ? finalPrice : black80.active && !['rand','classicos-destilados'].includes(slug) ? finalPrice : coupon
     ? displayPrice ?? coupon.previousPrice
     : giftEnabled && !giftRevealed
     ? (giftOfficialPrice as number)
     : displayPrice ?? finalPrice;
 
   // CTA verde animado só depois que o valor chegou no preço final
-  const showRandOfferVariant = (randPreview ?? randAssignment?.rand_variant) === 'b' && giftRevealed && giftEnabled;
+  const showRandOfferVariant = randDirectOffer;
   const ctaGreenClass = giftEnabled && !pricePulsing ? 'cl-cta-green-dark' : 'cl-cta-green';
   // Gradiente verde para o preço final (R$297) após o desconto
   const priceGradient = pricePulsing
@@ -604,6 +623,8 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
 
 
   const handleBuy = async () => {
+    if(randPreview){window.location.href='/rand';return;}
+    if(randDirectOffer&&(!randTimed.ready||!combo))return;
     setCheckoutLoading(true);
     if (funnelPageKey && !randPreview) {
       // Aguarda (com teto de 1.5s) para o evento não se perder na navegação.
@@ -632,7 +653,9 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
       })();
       const checkoutUrl = new URL(target, window.location.origin);
       if (token) checkoutUrl.searchParams.set('c', token);
+      if(randDirectOffer && randTimed.token)checkoutUrl.searchParams.set('rand_offer',randTimed.token);
       if (randAssignment) {
+        checkoutUrl.searchParams.set('rand_experiment',randOfferExperiment);
         checkoutUrl.searchParams.set('rand_variant', randAssignment.rand_variant);
         checkoutUrl.searchParams.set('rand_visitor', randAssignment.rand_visitor);
       }
@@ -1438,7 +1461,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
                   <p className="text-lg text-white/60 line-through">{oldPriceLabel}</p>
                 )}
                 {showRandOfferVariant ? (
-                  <RandInstallmentPrice cashPrice={shownPrice} installment={shownInstallments} gradient={priceGradient} pulsing={pricePulsing} />
+                  <RandInstallmentPrice cashPrice={shownPrice} installment={shownInstallments} gradient={priceGradient} pulsing={!randDirectOffer && pricePulsing} />
                 ) : <>
                 <p className="text-sm uppercase tracking-wider text-white/70 mt-2">por apenas</p>
                 <p
@@ -1476,6 +1499,9 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
 
             </div>
 
+            {randDirectOffer && (!randTimed.ready || !combo) && <p className="mb-4 text-center text-sm">{randTimed.error ? 'Não foi possível validar a oferta.' : 'Validando sua oferta…'} {randTimed.error && <button className="underline" onClick={()=>randTimed.refresh()}>Tentar novamente</button>}</p>}
+            {randDirectOffer && <p className="mb-3 text-center text-xs text-white/75">{randPreview ? "Prévia visual: para comprar, abra a página principal." : "20 minutos para iniciar o pagamento. Pagamentos já iniciados mantêm o valor confirmado."}</p>}
+            {randDirectOffer && randTimed.expired && <p className="mb-4 text-center font-semibold">Oferta encerrada. O valor agora é R$497.</p>}
             {showRandOfferVariant && (
               <div className="mx-auto mb-5 max-w-lg text-center">
                 <h3 className="text-xl font-bold">Aprenda os drinks clássicos com Rand Bartender</h3>
@@ -1490,7 +1516,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
               <button
                 id="cl-matricule-cta"
                 onClick={handleBuy}
-                disabled={checkoutLoading}
+                disabled={checkoutLoading || (randDirectOffer && (!randTimed.ready || !combo))}
                 className={`cl-cta ${ctaGreenClass} group relative inline-flex items-center justify-center gap-3 rounded-full px-8 sm:px-12 py-5 sm:py-6 font-extrabold text-white text-lg sm:text-xl overflow-hidden isolate transition-transform duration-300 hover:scale-[1.03] disabled:opacity-70 disabled:cursor-not-allowed`}
               >
                 <span className="cl-cta-liquid" aria-hidden="true" />
@@ -1500,7 +1526,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
                   </span>
                 ) : (
                   <span className="relative z-10 inline-flex items-center gap-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">
-                    <Check className="h-16 w-16 sm:h-20 sm:w-20" strokeWidth={3} /> {showRandOfferVariant ? 'Quero o curso + Clube' : ctaCheckout}
+                    <Check className="h-16 w-16 sm:h-20 sm:w-20" strokeWidth={3} /> {randPreview ? 'Comprar pela página principal' : showRandOfferVariant ? 'Quero o curso + Clube' : ctaCheckout}
                   </span>
                 )}
               </button>
@@ -1591,7 +1617,11 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
         </p>
       </footer>
 
-      {countdownStartedAt && (
+      {randDirectOffer && randTimed.ready && randTimed.startedAt && (
+        <OfferCountdownBar startedAt={randTimed.startedAt} minutes={20} visible hideOnEnd={false}
+          label={randPreview ? 'Prévia da oferta · contador ilustrativo' : randTimed.expired ? 'Oferta encerrada' : 'Oferta por tempo limitado. Aproveite!'} />
+      )}
+      {!randDirectOffer && countdownStartedAt && (
         <OfferCountdownBar
           startedAt={countdownStartedAt}
           minutes={offerCountdownMinutes}

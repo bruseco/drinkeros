@@ -16,8 +16,8 @@ it('assigns both halves and retains the same visitor on return and module reload
   expect((await import('./randOfferExperiment')).assignRandOffer()?.rand_variant).toBe('b');
 });
 it('recovers a valid assignment from session storage if local storage is corrupt', async () => {
-  localStorage.setItem('drinkeros:rand-offer-v1', '{bad');
-  sessionStorage.setItem('drinkeros:rand-offer-v1', JSON.stringify({rand_variant:'b', rand_visitor:id}));
+  localStorage.setItem('drinkeros:rand-offer-v2', '{bad');
+  sessionStorage.setItem('drinkeros:rand-offer-v2', JSON.stringify({rand_variant:'b', rand_visitor:id}));
   expect((await import('./randOfferExperiment')).assignRandOffer()).toEqual({rand_variant:'b', rand_visitor:id});
 });
 it('keeps an in-memory assignment when both stores are unavailable', async () => {
@@ -27,10 +27,10 @@ it('keeps an in-memory assignment when both stores are unavailable', async () =>
 });
 
 it('opens B directly for review without assigning, overwriting storage or attributing a purchase', async () => {
-  localStorage.setItem('drinkeros:rand-offer-v1', JSON.stringify({rand_variant:'a',rand_visitor:id}));
+  localStorage.setItem('drinkeros:rand-offer-v2', JSON.stringify({rand_variant:'a',rand_visitor:id}));
   const m=await import('./randOfferExperiment');
   expect(m.randOfferContext('rand','b')).toEqual({previewVariant:'b',assignment:undefined});
-  expect(localStorage.getItem('drinkeros:rand-offer-v1')).toContain('"rand_variant":"a"');
+  expect(localStorage.getItem('drinkeros:rand-offer-v2')).toContain('"rand_variant":"a"');
   expect(m.randOfferContext('rand',null).assignment?.rand_variant).toBe('a');
   expect(m.randOfferContext('mixologia','b')).toEqual({previewVariant:undefined,assignment:undefined});
 });

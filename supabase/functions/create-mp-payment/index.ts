@@ -1,3 +1,4 @@
+import {randTimedPaymentPrice,RandTimedPriceChanged} from '../_shared/randTimedOffer.ts';
 import { randPaymentAttribution } from '../_shared/randOfferAttribution.ts';
 import {loadBlack80, black80Price, black80Active} from '../_shared/black80.ts';
 import {resolveQuizQuote,recordQuizPayment,QuizPriceChanged,quizPaymentHash} from '../_shared/quizOffer.ts';
@@ -64,7 +65,7 @@ const CLUB_PRODUCTS: Record<string, { id: string; name: string; slug: string; pr
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-  if (req.method === 'GET') return new Response(JSON.stringify({public_club_offer_version:2,club_ab_attribution_version:1,black80_version:1}),{headers:{...corsHeaders,'Content-Type':'application/json'}});
+  if (req.method === 'GET') return new Response(JSON.stringify({public_club_offer_version:2,club_ab_attribution_version:1,black80_version:1,rand_timed_offer_version:1}),{headers:{...corsHeaders,'Content-Type':'application/json'}});
 
   try {
     const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
@@ -222,7 +223,8 @@ serve(async (req) => {
 
     const campaign = product.slug==='rand' ? null : await loadBlack80(supabase);
     const normalPrice = quizQuote ? quizQuote.price : couponPrice !== null ? Math.min(couponPrice, vipPrice) : vipPrice;
-    const finalPrice = black80Price(product_type, product.slug, basePrice, normalPrice, campaign);
+    const timedRandPrice = await randTimedPaymentPrice(supabase,body,product_type,product.slug,normalPrice);
+    const finalPrice = timedRandPrice ?? black80Price(product_type, product.slug, basePrice, normalPrice, campaign);
     if(black80Active(campaign) && product.slug!=='rand' && Number(body.expected_amount)!==finalPrice) {
       throw new Error('O preço foi atualizado. Recarregue a página e confira o valor antes de pagar.');
     }
@@ -458,6 +460,7 @@ serve(async (req) => {
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (err) {
+    if(err instanceof RandTimedPriceChanged)return new Response(JSON.stringify({error:err.message,code:'rand_price_changed',amount:err.amount}),{status:409,headers:{...corsHeaders,'Content-Type':'application/json'}});
     if(err instanceof QuizPriceChanged)return new Response(JSON.stringify({error:err.message,code:'quiz_price_changed',amount:err.amount}),{status:409,headers:{...corsHeaders,'Content-Type':'application/json'}});
     if (err instanceof PublicClubPriceChanged) return new Response(JSON.stringify({error:err.message,code:'public_club_price_changed',amount:err.amount}),{status:409,headers:{...corsHeaders,'Content-Type':'application/json'}});
     console.error("[create-mp-payment]", err);

@@ -1,3 +1,4 @@
+import {useRandTimedOffer} from '@/hooks/useRandTimedOffer';
 import { readRandOfferAssignment } from '@/lib/randOfferExperiment';
 import {useBlack80} from '@/hooks/useBlack80';
 import QuizCheckout from './quiz/QuizCheckout';
@@ -89,6 +90,8 @@ function RegisteredCheckout() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const publicOfferRequested=searchParams.get('oferta')==='publica';
+  const randOfferToken = productType==='combo' && slug==='rand' ? searchParams.get('rand_offer') || undefined : undefined;
+  const randTimed = useRandTimedOffer({enabled:!!randOfferToken,token:randOfferToken});
   const [publicOfferDeadline,setPublicOfferDeadline]=useState(0);
   const [hasPublicOffer,setHasPublicOffer]=useState(false);
   const queryClient = useQueryClient();
@@ -100,6 +103,7 @@ function RegisteredCheckout() {
   const [pixResult, setPixResult] = useState<PixData | null>(null);
   const [pixPaymentId, setPixPaymentId] = useState<string | null>(null);
   const [paid, setPaid] = useState(false);
+  const [confirmedPaymentAmount,setConfirmedPaymentAmount]=useState<number|null>(null);
   const [payerEmail, setPayerEmail] = useState<string | null>(null);
   const [clubMethod, setClubMethod] = useState<ClubMethod>("card");
   const [userId, setUserId] = useState<string | null>(null);
@@ -270,14 +274,15 @@ function RegisteredCheckout() {
     return () => { cancelled = true; };
   }, [product, isClub]);
 
-  const finalPrice = useMemo(() => {
+  const currentQuotePrice = useMemo(() => {
     if (!product) return 0;
     if (isClub) return black80.price('club',product.slug,Number(product.price));
     const vipPrice = vipPercent > 0
       ? getVipPriceFor(product.slug, Number(product.price), vipPercent)
       : Number(product.price);
-    return black80.price(productType!,product.slug,Number(product.price),couponPrice !== null ? Math.min(couponPrice, vipPrice) : vipPrice);
-  }, [product, vipPercent, isClub, couponPrice, black80.active]);
+    return randTimed.price(black80.price(productType!,product.slug,Number(product.price),couponPrice !== null ? Math.min(couponPrice, vipPrice) : vipPrice));
+  }, [product, vipPercent, isClub, couponPrice, black80.active,randTimed.ready,randTimed.expired,randOfferToken]);
+  const finalPrice = !!randOfferToken && confirmedPaymentAmount!==null && (pixPaymentId || paid) ? confirmedPaymentAmount : currentQuotePrice;
 
 
   // Etapa 3: após o pagamento, pede o endereço fiscal (não bloqueante).
@@ -369,7 +374,7 @@ function RegisteredCheckout() {
   };
 
   const onSubmit = async (formData: any) => {
-    if (!product) return;
+    if (!product || (randOfferToken && !randTimed.ready)) return;
     // CPF e nome vêm do próprio formulário do Mercado Pago.
     const mpCpf = String(formData?.payer?.identification?.number || "").replace(/\D/g, "");
     const mpName = [formData?.payer?.first_name, formData?.payer?.last_name]
@@ -455,7 +460,7 @@ function RegisteredCheckout() {
 
       // Pix (Clube ou produto avulso) ou Cartão de produto avulso → pagamento único
       const { data, error } = await supabase.functions.invoke("create-mp-payment", {
-        body: { ...randAssignment, product_type: productType, slug: product.slug, formData, fiscal: fiscalData, club_ab_variant:isClub&&publicOfferRequested?clubCheckoutVariant():undefined, coupon_token: couponToken || undefined,
+        body: { ...randAssignment, rand_experiment:randAssignment ? (checkoutParams.get('rand_experiment') === 'rand-offer-v2' ? 'rand-offer-v2' : 'rand-offer-v1') : undefined, rand_offer_token:randOfferToken, product_type: productType, slug: product.slug, formData, fiscal: fiscalData, club_ab_variant:isClub&&publicOfferRequested?clubCheckoutVariant():undefined, coupon_token: couponToken || undefined,
           expected_amount:finalPrice,public_offer_token:publicOfferRequested?publicClubOfferToken():undefined },
       });
       if (error) {
@@ -468,6 +473,7 @@ function RegisteredCheckout() {
           serverMsg = body?.error || "";
           code = body?.code || "";
         } catch { /* ignore */ }
+        if(code==='rand_price_changed'){await randTimed.refresh();toast.info(serverMsg);return;}
         if(code==='public_club_price_changed'){await refreshPublicPrice();toast.info(serverMsg);return;}
         throw new Error(serverMsg || error.message);
       }
@@ -490,7 +496,7 @@ function RegisteredCheckout() {
         data.payment_method_id === "pix" &&
         !!data.pix && (!!data.pix.qr_code || !!data.pix.qr_code_base64);
 
-      if (data?.id) setLastPaymentId(String(data.id));
+      if (data?.id) {setLastPaymentId(String(data.id));setConfirmedPaymentAmount(Number(data.amount));}
 
       if (isPixResponse) {
         setPixResult(data.pix);
@@ -520,7 +526,8 @@ function RegisteredCheckout() {
     }
   };
 
-  if (loading || !publicKeyReady) {
+  if(randOfferToken && randTimed.error && !pixPaymentId && !paid) return <div className="min-h-screen flex flex-col items-center justify-center gap-4"><p>Não foi possível validar a oferta RAND.</p><button onClick={()=>randTimed.refresh()}>Tentar novamente</button><Link to="/rand">Voltar ao curso</Link></div>;
+  if (loading || !publicKeyReady || (randOfferToken && !pixPaymentId && !paid && !randTimed.ready)) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -532,6 +539,7 @@ function RegisteredCheckout() {
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
+      {randOfferToken && randTimed.expired && !pixPaymentId && !paid && <p role="status" className="bg-amber-100 p-3 text-center">O prazo promocional terminou. Confira o valor de R$497 antes de pagar.</p>}
       <header className="border-b border-gray-200 bg-white/80 backdrop-blur sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
           <Link to={isClub ? "/pv-clube" : `/${product.slug}`} className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900">

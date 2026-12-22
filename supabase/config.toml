@@ -67,3 +67,6 @@ verify_jwt = true
 
 [functions.cart-checkout]
 verify_jwt = false
+
+[functions.rand-timed-offer]
+verify_jwt = false
