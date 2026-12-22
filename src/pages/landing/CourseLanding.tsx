@@ -1,4 +1,4 @@
-import { assignRandOffer, randOfferExperiment } from '@/lib/randOfferExperiment';
+import { randOfferContext, randOfferExperiment } from '@/lib/randOfferExperiment';
 import {useBlack80} from '@/hooks/useBlack80';
 import GuaranteeNote from "@/components/landing/GuaranteeNote";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -261,13 +261,14 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
   }, [searchParams, toast, funnelPageKey]);
 
   // Funil: pageview
-  const randAssignment = useMemo(() => funnelPageKey === 'rand' ? assignRandOffer() : undefined, [funnelPageKey]);
+  const previewParam = searchParams.get('previa');
+  const { previewVariant: randPreview, assignment: randAssignment } = useMemo(() => randOfferContext(funnelPageKey, previewParam), [funnelPageKey, previewParam]);
   const randMetadata = useMemo(() => randAssignment ? { rand_experiment: randOfferExperiment, ...randAssignment } : undefined, [randAssignment]);
 
   useEffect(() => {
-    if (!funnelPageKey) return;
+    if (!funnelPageKey || randPreview) return;
     import('@/lib/funnelTracking').then(m => m.trackFunnel(funnelPageKey, 'pageview', { metadata: randMetadata }));
-  }, [funnelPageKey, randMetadata]);
+  }, [funnelPageKey, randMetadata, randPreview]);
 
   // Hero video: starts muted (autoplay policy), unmute on first user interaction
   const heroVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -364,7 +365,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
           try {
             sessionStorage.setItem(`offer-coupon:${slug}`, token);
           } catch { /* ignore */ }
-          import('@/lib/funnelTracking').then((m) =>
+          if (!randPreview) import('@/lib/funnelTracking').then((m) =>
             m.trackFunnel(funnelPageKey, 'offer_2_revealed', {
               amountCents: Math.round(Number(data.price) * 100),
             }),
@@ -374,7 +375,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
       } catch { /* cupom inválido não quebra a página */ }
     })();
     return () => { cancelled = true; };
-  }, [couponTokenParam, funnelPageKey, slug]);
+  }, [couponTokenParam, funnelPageKey, slug, randPreview]);
 
   const black80 = useBlack80();
   const black80Eligible = black80.active && !['rand','classicos-destilados'].includes(slug);
@@ -477,7 +478,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
   };
 
   const trackGiftFunnel = () => {
-    if (!funnelPageKey) return;
+    if (!funnelPageKey || randPreview) return;
     import('@/lib/funnelTracking').then(m =>
       m.trackFunnel(funnelPageKey, 'offer_1_revealed', { amountCents: Math.round(finalPrice * 100), metadata: randMetadata }),
     );
@@ -529,7 +530,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
   }, [leadCapture]);
 
   const handleLeadSubmit = async ({ name, email }: { name: string; email: string }) => {
-    if (!funnelPageKey) return;
+    if (!funnelPageKey || randPreview) return;
     await supabase.functions.invoke('capture-offer-lead', {
       body: { page_key: funnelPageKey, name, email },
     });
@@ -586,7 +587,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
     : displayPrice ?? finalPrice;
 
   // CTA verde animado só depois que o valor chegou no preço final
-  const showRandOfferVariant = randAssignment?.rand_variant === 'b' && giftRevealed && giftEnabled;
+  const showRandOfferVariant = (randPreview ?? randAssignment?.rand_variant) === 'b' && giftRevealed && giftEnabled;
   const ctaGreenClass = giftEnabled && !pricePulsing ? 'cl-cta-green-dark' : 'cl-cta-green';
   // Gradiente verde para o preço final (R$297) após o desconto
   const priceGradient = pricePulsing
@@ -603,7 +604,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
 
   const handleBuy = async () => {
     setCheckoutLoading(true);
-    if (funnelPageKey) {
+    if (funnelPageKey && !randPreview) {
       // Aguarda (com teto de 1.5s) para o evento não se perder na navegação.
       try {
         const m = await import('@/lib/funnelTracking');
@@ -1599,7 +1600,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
           open={giftOpen}
           title={giftTitle}
           subtitle={giftSubtitle}
-          requireLead={leadCapture}
+          requireLead={leadCapture && !randPreview}
           defaultName={leadDefaults.name}
           defaultEmail={leadDefaults.email}
           discountAmount={giftOfficialPrice && finalPrice ? Math.round(giftOfficialPrice - finalPrice) : undefined}

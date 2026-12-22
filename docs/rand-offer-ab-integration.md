@@ -34,3 +34,7 @@ Suite existente mais testes de atribuição, persistência e SQL em PGlite; Type
 ## Reversão
 
 Reverter o frontend para encerrar a divisão A/B. Deixar a função SQL para consulta histórica é seguro; ela é somente leitura e exige autorização. Os campos opcionais de atribuição no backend não mudam pagamentos sem atribuição. Não apagar compras nem recalcular acessos para reverter o teste.
+
+## Links de revisão
+
+`/rand?previa=b` abre a apresentação B e `/rand?previa=a` a A. Abra o presente na seção de preço para ver a diferença. A prévia dispensa cadastro de lead, não envia eventos do funil nem atribuição de variante ao pagamento e não sobrescreve a variante real salva no navegador. A URL normal `/rand` continua com a divisão 50/50. Rastreamento geral de visita do site permanece normal.

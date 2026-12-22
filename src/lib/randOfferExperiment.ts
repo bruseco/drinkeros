@@ -23,3 +23,9 @@ export function assignRandOffer(): RandOfferAssignment | undefined {
   }
   return assignment;
 }
+
+/** Manual review never overwrites the live assignment or joins its cohort. */
+export function randOfferContext(pageKey: string | undefined, preview: string | null) {
+  const previewVariant = pageKey === 'rand' && (preview === 'a' || preview === 'b') ? preview : undefined;
+  return { previewVariant, assignment: pageKey === 'rand' && !previewVariant ? assignRandOffer() : undefined };
+}

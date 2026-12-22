@@ -25,3 +25,12 @@ it('keeps an in-memory assignment when both stores are unavailable', async () =>
   const m = await import('./randOfferExperiment');
   expect(m.assignRandOffer()).toEqual(m.assignRandOffer());
 });
+
+it('opens B directly for review without assigning, overwriting storage or attributing a purchase', async () => {
+  localStorage.setItem('drinkeros:rand-offer-v1', JSON.stringify({rand_variant:'a',rand_visitor:id}));
+  const m=await import('./randOfferExperiment');
+  expect(m.randOfferContext('rand','b')).toEqual({previewVariant:'b',assignment:undefined});
+  expect(localStorage.getItem('drinkeros:rand-offer-v1')).toContain('"rand_variant":"a"');
+  expect(m.randOfferContext('rand',null).assignment?.rand_variant).toBe('a');
+  expect(m.randOfferContext('mixologia','b')).toEqual({previewVariant:undefined,assignment:undefined});
+});
