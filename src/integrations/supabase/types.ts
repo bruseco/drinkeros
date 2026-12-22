@@ -2972,6 +2972,34 @@ export type Database = {
         }
         Relationships: []
       }
+      rand_timed_offers: {
+        Row: {
+          expires_at: string
+          full_price: number
+          offer_price: number
+          started_at: string
+          token: string
+          visitor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string
+          full_price?: number
+          offer_price?: number
+          started_at?: string
+          token?: string
+          visitor_id: string
+        }
+        Update: {
+          expires_at?: string
+          full_price?: number
+          offer_price?: number
+          started_at?: string
+          token?: string
+          visitor_id?: string
+        }
+        Relationships: []
+      }
       recipe_materials: {
         Row: {
           created_at: string
@@ -5411,6 +5439,19 @@ export type Database = {
       rand_report_with_costs: {
         Args: { p_month: string; p_report: Json }
         Returns: Json
+      }
+      rand_timed_offer_quote: {
+        Args: { _activate?: boolean; _token?: string; _visitor?: string }
+        Returns: {
+          expired: boolean
+          expires_at: string
+          full_price: number
+          price: number
+          server_now: string
+          started_at: string
+          token: string
+          visitor_id: string
+        }[]
       }
       recalc_yearly_winner_stats: {
         Args: { _winner_id: string }

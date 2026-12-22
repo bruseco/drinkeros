@@ -85,6 +85,13 @@
       "when": 1797948791804,
       "tag": "0011_rand_offer_experiment_reporting",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797958878183,
+      "tag": "0012_rand_timed_offer",
+      "breakpoints": true
     }
   ]
 }
