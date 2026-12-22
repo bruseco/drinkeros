@@ -38,3 +38,7 @@ Reverter o frontend para encerrar a divisão A/B. Deixar a função SQL para con
 ## Links de revisão
 
 `/rand?previa=b` abre a apresentação B e `/rand?previa=a` a A. Abra o presente na seção de preço para ver a diferença. A prévia dispensa cadastro de lead, não envia eventos do funil nem atribuição de variante ao pagamento e não sobrescreve a variante real salva no navegador. A URL normal `/rand` continua com a divisão 50/50. Rastreamento geral de visita do site permanece normal.
+
+## Destaque de parcelamento na B
+
+Após o presente, a B destaca a simulação de 12 parcelas que a página já utilizava; preço à vista, juros e total estimado permanecem legíveis. O checkout confirma as condições reais; nenhuma taxa ou regra de pagamento foi alterada. O CTA da B passa a dizer apenas “Quero o curso + Clube”, sem competir com o preço parcelado. A permanece idêntica. Esta atualização visual da B é uma nova fase: não combinar resultados anteriores e posteriores como se fossem uma única apresentação; o relatório atual não separa revisões de layout.

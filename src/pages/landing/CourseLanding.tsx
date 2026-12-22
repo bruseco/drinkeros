@@ -1,3 +1,4 @@
+import RandInstallmentPrice from '@/components/landing/RandInstallmentPrice';
 import { randOfferContext, randOfferExperiment } from '@/lib/randOfferExperiment';
 import {useBlack80} from '@/hooks/useBlack80';
 import GuaranteeNote from "@/components/landing/GuaranteeNote";
@@ -1436,6 +1437,9 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
                 {oldPriceLabel && (
                   <p className="text-lg text-white/60 line-through">{oldPriceLabel}</p>
                 )}
+                {showRandOfferVariant ? (
+                  <RandInstallmentPrice cashPrice={shownPrice} installment={shownInstallments} gradient={priceGradient} pulsing={pricePulsing} />
+                ) : <>
                 <p className="text-sm uppercase tracking-wider text-white/70 mt-2">por apenas</p>
                 <p
                   className={`text-5xl sm:text-6xl font-black bg-clip-text text-transparent my-2${pricePulsing ? ' cl-price-pulse' : ''}`}
@@ -1448,6 +1452,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
                 <p className="text-base text-white/80">
                   em até <strong style={{ color: theme.accent }}>12x R$ {shownInstallments}</strong>
                 </p>
+                </>}
                 {giftRevealed && (giftOfficialPrice || coupon) && (
                   (() => {
                     const savings = coupon
@@ -1495,7 +1500,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
                   </span>
                 ) : (
                   <span className="relative z-10 inline-flex items-center gap-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">
-                    <Check className="h-16 w-16 sm:h-20 sm:w-20" strokeWidth={3} /> {showRandOfferVariant ? `Quero o curso + Clube por ${formatBRL(finalPrice)}` : ctaCheckout}
+                    <Check className="h-16 w-16 sm:h-20 sm:w-20" strokeWidth={3} /> {showRandOfferVariant ? 'Quero o curso + Clube' : ctaCheckout}
                   </span>
                 )}
               </button>
