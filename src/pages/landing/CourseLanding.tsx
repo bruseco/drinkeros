@@ -1,7 +1,7 @@
 import { assignRandOffer, randOfferExperiment } from '@/lib/randOfferExperiment';
 import {useBlack80} from '@/hooks/useBlack80';
 import GuaranteeNote from "@/components/landing/GuaranteeNote";
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Accordion,
@@ -261,13 +261,13 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
   }, [searchParams, toast, funnelPageKey]);
 
   // Funil: pageview
-  const [randAssignment] = useState(() => funnelPageKey === 'rand' ? assignRandOffer() : undefined);
-  const randMetadata = randAssignment ? { rand_experiment: randOfferExperiment, ...randAssignment } : undefined;
+  const randAssignment = useMemo(() => funnelPageKey === 'rand' ? assignRandOffer() : undefined, [funnelPageKey]);
+  const randMetadata = useMemo(() => randAssignment ? { rand_experiment: randOfferExperiment, ...randAssignment } : undefined, [randAssignment]);
 
   useEffect(() => {
     if (!funnelPageKey) return;
     import('@/lib/funnelTracking').then(m => m.trackFunnel(funnelPageKey, 'pageview', { metadata: randMetadata }));
-  }, [funnelPageKey]);
+  }, [funnelPageKey, randMetadata]);
 
   // Hero video: starts muted (autoplay policy), unmute on first user interaction
   const heroVideoRef = useRef<HTMLVideoElement | null>(null);

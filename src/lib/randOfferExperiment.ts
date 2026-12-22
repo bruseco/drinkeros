@@ -1,18 +1,8 @@
-export const randOfferExperiment = 'rand-offer-v1';
-
-type RandOfferAssignment = {
-  rand_variant: 'a' | 'b';
-  rand_visitor: string;
-};
+import { readRandOfferAssignment, randOfferExperiment, type RandOfferAssignment } from '../../supabase/functions/_shared/randOfferAttribution';
+export { readRandOfferAssignment, randOfferExperiment };
 
 const storageKey = `drinkeros:${randOfferExperiment}`;
 let assignment: RandOfferAssignment | undefined;
-
-export function readRandOfferAssignment(variant: unknown, visitor: unknown): RandOfferAssignment | undefined {
-  if ((variant === 'a' || variant === 'b') && typeof visitor === 'string' && /^[a-f0-9-]{36}$/i.test(visitor)) {
-    return { rand_variant: variant, rand_visitor: visitor };
-  }
-}
 
 export function assignRandOffer(): RandOfferAssignment | undefined {
   if (typeof window === 'undefined') return undefined;

@@ -30,7 +30,7 @@ BEGIN
     )),
     count(*) FILTER (WHERE EXISTS (
       SELECT 1 FROM public.page_funnel_events e
-      WHERE e.page_key = 'rand' AND e.event = 'checkout_1_started'
+      WHERE e.page_key = 'rand' AND e.event IN ('checkout_1_started', 'checkout_2_started')
         AND e.metadata->>'rand_experiment' = 'rand-offer-v1'
         AND e.metadata->>'rand_variant' = c.assignment
         AND e.metadata->>'rand_visitor' = c.visitor AND e.created_at >= c.exposed_at

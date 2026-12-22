@@ -1,3 +1,4 @@
+import { randPaymentAttribution } from '../_shared/randOfferAttribution.ts';
 import {loadBlack80, black80Price, black80Active} from '../_shared/black80.ts';
 import {resolveQuizQuote,recordQuizPayment,QuizPriceChanged,quizPaymentHash} from '../_shared/quizOffer.ts';
 import {recordClubAbAttribution} from '../_shared/clubAbAttribution.ts';
@@ -268,11 +269,7 @@ serve(async (req) => {
     const payerEmail = formData?.payer?.email || userEmail || "comprador@drinkeros.com";
 
 
-    const randAttribution = product_type === 'combo' && product.slug === 'rand'
-      && (body.rand_variant === 'a' || body.rand_variant === 'b')
-      && typeof body.rand_visitor === 'string' && /^[a-f0-9-]{36}$/i.test(body.rand_visitor)
-      ? { rand_experiment: 'rand-offer-v1', rand_variant: body.rand_variant, rand_visitor: body.rand_visitor }
-      : {};
+    const randAttribution = randPaymentAttribution(product_type, product.slug, body);
 
     // Monta body do pagamento conforme método
     const isPix = formData.payment_method_id === "pix";
