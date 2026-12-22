@@ -29,15 +29,16 @@ export type FunnelEvent =
 
 const SESSION_KEY = 'funnel:sid';
 
-function getSessionId(): string {
+function getSessionId(namespace = ""): string {
+  const storageKey = SESSION_KEY + namespace;
   if (typeof window === 'undefined') return 'ssr';
   try {
-    let sid = window.sessionStorage.getItem(SESSION_KEY);
+    let sid = window.sessionStorage.getItem(storageKey);
     if (!sid) {
       sid =
         (crypto?.randomUUID?.() as string | undefined) ??
         `sid-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      window.sessionStorage.setItem(SESSION_KEY, sid);
+      window.sessionStorage.setItem(storageKey, sid);
     }
     return sid;
   } catch {
@@ -83,9 +84,10 @@ export async function trackFunnelAsync(
   opts: TrackFunnelOpts = {},
 ): Promise<void> {
   if (!pageKey) return;
-  if (!opts.force && markedLocally(pageKey, event)) return;
+  const phase = pageKey === 'rand' && opts.metadata?.rand_experiment === 'rand-offer-v2' ? ':rand-offer-v2' : '';
+  if (!opts.force && markedLocally(pageKey + phase, event)) return;
 
-  const sid = getSessionId();
+  const sid = getSessionId(phase);
   const body = {
     _page_key: pageKey,
     _event: event,

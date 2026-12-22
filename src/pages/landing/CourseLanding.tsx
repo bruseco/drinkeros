@@ -371,7 +371,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
           } catch { /* ignore */ }
           if (!randPreview) import('@/lib/funnelTracking').then((m) =>
             m.trackFunnel(funnelPageKey, 'offer_2_revealed', {
-              amountCents: Math.round(Number(data.price) * 100),
+              amountCents: Math.round(Number(data.price) * 100), metadata: randMetadata,
             }),
           );
         }
@@ -379,7 +379,7 @@ const CourseLanding: React.FC<CourseLandingProps> = ({
       } catch { /* cupom inválido não quebra a página */ }
     })();
     return () => { cancelled = true; };
-  }, [couponTokenParam, funnelPageKey, slug, randPreview]);
+  }, [couponTokenParam, funnelPageKey, slug, randPreview, randMetadata]);
 
   const black80 = useBlack80();
   const black80Eligible = black80.active && !['rand','classicos-destilados'].includes(slug);
