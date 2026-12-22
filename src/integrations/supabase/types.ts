@@ -5070,6 +5070,16 @@ export type Database = {
           landing_views: number
         }[]
       }
+      get_rand_offer_experiment: {
+        Args: { _since?: string; _until?: string }
+        Returns: {
+          buyers: number
+          clicked_checkout: number
+          opened_offer: number
+          variant: string
+          visitors: number
+        }[]
+      }
       get_retention_metrics: {
         Args: { p_seven_days_ago: string; p_thirty_days_ago: string }
         Returns: Json

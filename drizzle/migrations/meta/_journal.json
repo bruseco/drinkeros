@@ -78,6 +78,13 @@
       "when": 1797446379441,
       "tag": "0010_catalog20",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797948791804,
+      "tag": "0011_rand_offer_experiment_reporting",
+      "breakpoints": true
     }
   ]
 }
