@@ -6,7 +6,8 @@ import {clubCheckoutVariant} from '@/lib/clubAbCheckout';
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
-import { initMercadoPago, Payment } from "@mercadopago/sdk-react";
+import { initMercadoPago } from "@mercadopago/sdk-react";
+import StablePaymentBrick from "@/components/checkout/StablePaymentBrick";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, ShieldCheck, ArrowLeft, CheckCircle2, Copy, CreditCard, QrCode, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -629,39 +630,13 @@ function RegisteredCheckout() {
 
               <div className="bg-white rounded-xl overflow-hidden p-2 sm:p-4 text-black">
                 {payerEmail !== null ? (
-                  <Payment
-                    key={`brick-${finalPrice}-${isClub ? clubMethod : "all"}`}
-                    initialization={{
-                      amount: finalPrice,
-                      ...(payerEmail ? { payer: { email: payerEmail } } : {}),
-                    }}
-                    customization={{
-                      paymentMethods: isClub
-                        ? {
-                            creditCard: clubMethod === "card" ? "all" : undefined,
-                            bankTransfer: clubMethod === "pix" ? ["pix"] : undefined,
-                            maxInstallments: 1,
-                            minInstallments: 1,
-                          }
-                        : {
-                            creditCard: "all",
-                            bankTransfer: ["pix"],
-                            maxInstallments: 12,
-                            minInstallments: 1,
-                          },
-                      visual: {
-                        style: { theme: "default" },
-                        hideFormTitle: true,
-                      },
-                    }}
-                    onReady={() => {
-                      console.log("[MP Brick] ready", { amount: finalPrice, isClub, clubMethod });
-                    }}
+                  <StablePaymentBrick
+                    amount={finalPrice}
+                    payerEmail={payerEmail}
+                    isClub={isClub}
+                    clubMethod={clubMethod}
                     onSubmit={async ({ formData }) => {
                       await onSubmit(formData);
-                    }}
-                    onError={(err) => {
-                      console.error("[Brick error]", err);
                     }}
                   />
                 ) : (
