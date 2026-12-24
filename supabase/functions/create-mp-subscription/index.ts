@@ -1,3 +1,4 @@
+import { saveMetaTrackingContext } from '../_shared/metaTrackingContext.ts';
 import {recordClubAbAttribution} from '../_shared/clubAbAttribution.ts';
 // Cria assinatura recorrente (preapproval) do Clube no Mercado Pago
 // usando o token do cartão gerado pelo Brick — checkout transparente, sem redirect.
@@ -146,6 +147,10 @@ serve(async (req) => {
     if(slug==='clube-anual') {
       const priceAdmin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
       await publicClubPrice(priceAdmin,user.id,amount,!!body.public_offer_token);
+    }
+    if (body.meta_tracking) {
+      const trackingAdmin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {auth:{persistSession:false}});
+      await saveMetaTrackingContext(trackingAdmin, externalRef, body.meta_tracking, req);
     }
     const resp = await fetch(`${MP_API}/preapproval`, {
       method: "POST",

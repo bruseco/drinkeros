@@ -1,3 +1,4 @@
+import { metaCheckoutTracking } from '@/lib/metaAttribution';
 import {useRandTimedOffer} from '@/hooks/useRandTimedOffer';
 import { readRandOfferAssignment } from '@/lib/randOfferExperiment';
 import {useBlack80} from '@/hooks/useBlack80';
@@ -391,6 +392,7 @@ function RegisteredCheckout() {
       if (isClub && clubMethod === "card" && formData?.token) {
         const { data, error } = await supabase.functions.invoke("create-mp-subscription", {
           body: {
+            meta_tracking: metaCheckoutTracking(),
             slug: product.slug,
             card_token_id: formData.token,
             club_ab_variant: publicOfferRequested ? clubCheckoutVariant() : undefined,
@@ -461,7 +463,7 @@ function RegisteredCheckout() {
 
       // Pix (Clube ou produto avulso) ou Cartão de produto avulso → pagamento único
       const { data, error } = await supabase.functions.invoke("create-mp-payment", {
-        body: { ...randAssignment, rand_experiment:randAssignment ? (checkoutParams.get('rand_experiment') === 'rand-offer-v2' ? 'rand-offer-v2' : 'rand-offer-v1') : undefined, rand_offer_token:randOfferToken, product_type: productType, slug: product.slug, formData, fiscal: fiscalData, club_ab_variant:isClub&&publicOfferRequested?clubCheckoutVariant():undefined, coupon_token: couponToken || undefined,
+        body: { meta_tracking: metaCheckoutTracking(), ...randAssignment, rand_experiment:randAssignment ? (checkoutParams.get('rand_experiment') === 'rand-offer-v2' ? 'rand-offer-v2' : 'rand-offer-v1') : undefined, rand_offer_token:randOfferToken, product_type: productType, slug: product.slug, formData, fiscal: fiscalData, club_ab_variant:isClub&&publicOfferRequested?clubCheckoutVariant():undefined, coupon_token: couponToken || undefined,
           expected_amount:finalPrice,public_offer_token:publicOfferRequested?publicClubOfferToken():undefined },
       });
       if (error) {

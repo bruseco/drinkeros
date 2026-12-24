@@ -1,3 +1,4 @@
+import { readMetaTrackingContext } from './metaTrackingContext.ts';
 // Meta Conversions API (server-side) — envia eventos do Pixel direto pra Meta,
 // independente de bloqueador, ITP, ou da aba ter sido fechada após o pagamento.
 // Deduplicação com o Pixel client-side é feita via event_id (mesmo ID nos dois lados).
@@ -126,6 +127,9 @@ export async function fireCapiPurchaseFromWebhook(supabase: any, args: {
   productType: string;   // 'club' | 'course' | 'ebook' | 'combo' | 'package'
   productId?: string | null;
   eventSourceUrl?: string | null;
+  trackingReference?: string | null;
+  buyerEmail?: string | null;
+  buyerName?: string | null;
 }) {
   // Pixel ID + test event code vêm de tracking_settings (admin). Token CAPI fica em secret de servidor.
   const { data: ts } = await supabase
@@ -173,6 +177,8 @@ export async function fireCapiPurchaseFromWebhook(supabase: any, args: {
     .eq("user_id", args.userId)
     .maybeSingle();
 
+  const tracking = await readMetaTrackingContext(supabase, args.trackingReference);
+
   // event_id = `purchase:{gateway}:{transaction_id}` (mesma chave usada no Pixel client-side)
   const eventId = `purchase:${args.gateway}:${args.transactionId}`;
 
@@ -181,7 +187,7 @@ export async function fireCapiPurchaseFromWebhook(supabase: any, args: {
     pixelId: ts.facebook_pixel_id,
     accessToken,
     eventId,
-    eventSourceUrl: args.eventSourceUrl,
+    eventSourceUrl: tracking?.source_url || args.eventSourceUrl,
     testEventCode,
     value: Number(args.amount) || 0,
     currency: args.currency || "BRL",
@@ -190,10 +196,14 @@ export async function fireCapiPurchaseFromWebhook(supabase: any, args: {
     contentIds: args.productId ? [args.productId] : undefined,
     orderId: args.transactionId,
     user: {
-      email: profile?.email || null,
+      email: profile?.email?.trim() || args.buyerEmail?.trim() || null,
       phone: profile?.phone || null,
-      fullName: profile?.full_name || null,
+      fullName: profile?.full_name?.trim() || args.buyerName?.trim() || null,
       externalId: args.userId,
+      fbc: tracking?.fbc,
+      fbp: tracking?.fbp,
+      clientIp: tracking?.client_ip,
+      clientUserAgent: tracking?.user_agent,
     },
   });
 
