@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { initMercadoPago, Payment } from "@mercadopago/sdk-react";
+import { initMercadoPago } from "@mercadopago/sdk-react";
+import { Helmet } from 'react-helmet-async';
+import RandEmailBusinessOffer, { EmailOfferCountdown } from '@/components/landing/RandEmailBusinessOffer';
+import StablePaymentBrick from '@/components/checkout/StablePaymentBrick';
+import { metaCheckoutTracking } from '@/lib/metaAttribution';
 import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,9 +37,9 @@ type Stage = "loading" | "offer" | "paying" | "pix" | "done" | "unavailable";
 let mpReady = false;
 const brl = (n: number) => `R$ ${n.toFixed(2).replace(".", ",")}`;
 
-export default function RandObrigado() {
+export default function RandObrigado({ emailOffer = false }: { emailOffer?: boolean }) {
   const [params] = useSearchParams();
-  const isDemo = params.get("demo") === "1";
+  const isDemo = !emailOffer && params.get("demo") === "1";
   const forceDemoReveal = isDemo && params.get("reveal") === "1";
   const ref = params.get("ref") || "";
   const navigate = useNavigate();
@@ -81,7 +85,7 @@ export default function RandObrigado() {
       else { setStage("offer"); void call({ action: "track", event: "view" }); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDemo, ref]);
+  }, [isDemo, ref, emailOffer]);
 
   // Brick do Mercado Pago (segundo checkout, token novo)
   useEffect(() => {
@@ -106,7 +110,7 @@ export default function RandObrigado() {
 
   const onPaid = () => {
     setStage("done");
-    if (!purchaseFired.current && hasSession) {
+    if (!emailOffer && !purchaseFired.current && hasSession) {
       purchaseFired.current = true;
       import("@/lib/firePurchaseFromBackend").then((m) => m.firePurchaseFromBackend({ source: "rand-upsell" }));
     }
@@ -133,13 +137,14 @@ export default function RandObrigado() {
   };
 
   const onSubmit = async (formData: any) => {
-    const { data, error } = await call({ action: "pay", formData });
+    if (emailOffer && (!state?.offer_deadline_at || new Date(state.offer_deadline_at).getTime() - clockOffsetRef.current <= Date.now())) { setStage('unavailable'); return; }
+    const { data, error } = await call({ action: "pay", formData, meta_tracking: metaCheckoutTracking() });
     let msg = data?.error;
     if (error) {
       try { const b = await (error as any).context?.json?.(); msg = b?.error; } catch { /* ignore */ }
     }
     if (msg || error) { toast.error("Não foi possível pagar", { description: msg || "Tente novamente." }); return; }
-    trackInitiateCheckout({
+    if (!emailOffer) trackInitiateCheckout({
       amount: data.amount, currency: data.currency, product_name: data.product_name,
       product_type: "product", product_id: data.product_id, preference_id: String(data.id), id: data.id,
     });
@@ -175,6 +180,8 @@ export default function RandObrigado() {
     setStage("paying");
   };
 
+  const expireEmailOffer = useCallback(() => setStage('unavailable'), []);
+
   const continueLabel = hasSession ? "Ir para meus cursos" : "Criar minha senha e acessar";
 
   if (isDemo) {
@@ -186,7 +193,7 @@ export default function RandObrigado() {
     );
   }
 
-  if (stage === "offer" && state) {
+  if (!emailOffer && stage === "offer" && state) {
     return (
       <>
         <SeoHead title="Compra confirmada | Drinkeros" description="Sua compra do RAND está garantida." path="/rand/obrigado" />
@@ -210,6 +217,9 @@ export default function RandObrigado() {
   return (
     <div className="min-h-screen bg-black text-white pb-[env(safe-area-inset-bottom)]">
       <SeoHead title="Compra confirmada | Drinkeros" description="Sua compra do RAND está garantida." path="/rand/obrigado" />
+      {emailOffer && <><SeoHead title="Sua oferta exclusiva do Pacote Business | Drinkeros" description="Condição exclusiva para compradores do RAND." path="/rand/oferta-business" noIndex /><Helmet><meta name="referrer" content="no-referrer" /><meta name="robots" content="noindex, nofollow" /></Helmet>
+        {deadlineMs !== null && ['offer', 'paying'].includes(stage) && <div className="sticky top-0 z-30"><EmailOfferCountdown deadlineMs={deadlineMs} onExpire={expireEmailOffer} /></div>}
+      </>}
       <header className="border-b border-white/10 pt-[env(safe-area-inset-top)]">
         <div className="max-w-xl mx-auto px-4 h-14 flex items-center justify-center">
           <img src={drinkerosLogo} alt="Drinkeros" className="h-7 w-auto opacity-90" />
@@ -235,6 +245,8 @@ export default function RandObrigado() {
           <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
         )}
 
+        {emailOffer && stage === 'offer' && state && <RandEmailBusinessOffer price={state.price} busy={busy} onAccept={() => void acceptReal()} onContinue={finish} />}
+
         {stage === "paying" && state && (
           <section className="space-y-3">
             <p className="text-sm text-white/70">
@@ -242,15 +254,8 @@ export default function RandObrigado() {
             </p>
             <div className="bg-white rounded-xl overflow-hidden p-2 text-black">
               {brickReady ? (
-                <Payment
-                  initialization={{ amount: state.price, payer: { email: state.email } }}
-                  customization={{
-                    paymentMethods: { creditCard: "all", bankTransfer: ["pix"], maxInstallments: 12, minInstallments: 1 },
-                    visual: { style: { theme: "default" }, hideFormTitle: true },
-                  }}
-                  onSubmit={async ({ formData }) => { await onSubmit(formData); }}
-                  onError={(e) => console.error("[upsell brick]", e)}
-                />
+                <StablePaymentBrick amount={state.price} payerEmail={state.email} isClub={false} clubMethod="card"
+                  onSubmit={async ({ formData }) => { await onSubmit(formData); }} />
               ) : (
                 <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin" /></div>
               )}
@@ -279,7 +284,7 @@ export default function RandObrigado() {
 
         {stage === "unavailable" && (
           <section className="rounded-2xl border border-white/10 bg-white/5 p-5 text-center space-y-3">
-            <p className="text-sm text-white/70">Tudo pronto. Seu acesso ao RAND está garantido.</p>
+            <p className="text-sm text-white/70">{emailOffer ? "Esta oferta exclusiva não está mais disponível. Seu acesso ao RAND continua garantido." : "Tudo pronto. Seu acesso ao RAND está garantido."}</p>
             <Button size="lg" className="w-full h-12" onClick={finish}>{continueLabel}</Button>
           </section>
         )}

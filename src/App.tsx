@@ -32,6 +32,7 @@ import IngredientesArtesanais from "./pages/landing/IngredientesArtesanais";
 import ClassicosDestilados from "./pages/landing/ClassicosDestilados";
 import Rand from "./pages/landing/Rand";
 import Quiz from "./pages/landing/Quiz";
+import RandBusinessInvitation from "./components/landing/RandBusinessInvitation";
 import RandObrigado from "./pages/landing/RandObrigado";
 import WorkshopAlemDosClassicos from "./pages/landing/WorkshopAlemDosClassicos";
 import BartenderABordo from "./pages/landing/BartenderABordo";
@@ -153,7 +154,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <AuthProvider><CartProvider><CartShortcut />
+        <AuthProvider><CartProvider><CartShortcut /><RandBusinessInvitation />
           <ScrollToTop />
           <Black80Banner />
           <QuizJourneyTracker />
@@ -203,6 +204,7 @@ const App = () => (
             <Route path="/quiz-bar-para-eventos" element={<QuizOfferPage product="eventos" />} />
             <Route path="/rand" element={<Rand />} />
             <Route path="/rand/obrigado" element={<RandObrigado />} />
+            <Route path="/rand/oferta-business" element={<RandObrigado emailOffer />} />
             <Route path="/workshop-alem-dos-classicos" element={<WorkshopAlemDosClassicos />} />
             <Route path="/bartender-a-bordo" element={<BartenderABordo />} />
             <Route path="/bebida-decifrada" element={<BebidaDecifrada />} />

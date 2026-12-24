@@ -91,6 +91,7 @@ export const FacebookPixel: React.FC = () => {
   const location = useLocation();
   const isSafeRandDemo = location.pathname === '/rand/obrigado'
     && new URLSearchParams(location.search).get('demo') === '1';
+  const skipTracking = isSafeRandDemo || location.pathname === '/rand/oferta-business';
   const [pixelReady, setPixelReady] = useState(() =>
     typeof window !== 'undefined' ? Boolean(window.__META_PIXEL_READY__) : false
   );
@@ -103,7 +104,7 @@ export const FacebookPixel: React.FC = () => {
 
 
   useEffect(() => {
-    if (isSafeRandDemo) return;
+    if (skipTracking) return;
     let cancelled = false;
     (async () => {
       const { data, error } = await supabase.rpc('get_public_tracking_settings');
@@ -125,17 +126,17 @@ export const FacebookPixel: React.FC = () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSafeRandDemo]);
+  }, [skipTracking]);
 
   useEffect(() => {
-    if (isSafeRandDemo) return;
+    if (skipTracking) return;
     if (!pixelReady || !injected || !window.fbq) return;
     firePageViewFromGlobalRoute(location.pathname);
-  }, [isSafeRandDemo, location.pathname, pixelReady]);
+  }, [skipTracking, location.pathname, pixelReady]);
 
   useEffect(() => {
-    if (!isSafeRandDemo && pixelReady) metaCheckoutTracking();
-  }, [isSafeRandDemo, pixelReady, location.pathname, location.search]);
+    if (!skipTracking && pixelReady) metaCheckoutTracking();
+  }, [skipTracking, pixelReady, location.pathname, location.search]);
 
   return null;
 };

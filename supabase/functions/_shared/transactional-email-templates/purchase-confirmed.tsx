@@ -12,6 +12,7 @@ interface PurchaseConfirmedProps {
   productType?: string
   amountFormatted?: string
   appLoginUrl?: string
+  randBusinessOfferUrl?: string
   isNewAccount?: boolean
 }
 
@@ -22,6 +23,7 @@ const PurchaseConfirmedEmail = ({
   amountFormatted,
   appLoginUrl,
   isNewAccount,
+  randBusinessOfferUrl,
 }: PurchaseConfirmedProps) => (
   <Html lang="pt-BR" dir="ltr">
     <Head />
@@ -70,6 +72,15 @@ const PurchaseConfirmedEmail = ({
               <Button style={button} href={appLoginUrl}>
                 Acessar o app
               </Button>
+            </Section>
+          )}
+
+          {randBusinessOfferUrl && (
+            <Section style={card}>
+              <Heading as="h2" style={{ ...h1, fontSize: '19px' }}>Uma oportunidade exclusiva para quem comprou o RAND</Heading>
+              <Text style={text}>Adicione o Pacote Business por R$97. Conheça os cursos profissionais incluídos e as condições na página da oferta.</Text>
+              <Text style={smallText}>Os cinco minutos começam no primeiro acesso à página. O prazo é único: atualizar a página ou voltar pelo banner não reinicia a oferta.</Text>
+              <Button style={button} href={randBusinessOfferUrl}>Ver minha oferta exclusiva</Button>
             </Section>
           )}
 
