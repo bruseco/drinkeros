@@ -236,8 +236,8 @@ export default function RandObrigado({ emailOffer = false }: { emailOffer?: bool
         <div className="flex items-center gap-3 rounded-xl border border-green-500/30 bg-green-500/10 p-4">
           <CheckCircle2 className="w-7 h-7 text-green-500 shrink-0" />
           <div>
-            <p className="font-semibold">Compra do RAND garantida{state?.first_name ? `, ${state.first_name}` : ""}!</p>
-            <p className="text-sm text-white/70">Seu acesso aos clássicos já está liberado.</p>
+            <p className="font-semibold">{emailOffer && !state ? "Oferta exclusiva do Pacote Business" : `Compra do RAND garantida${state?.first_name ? `, ${state.first_name}` : ""}!`}</p>
+            <p className="text-sm text-white/70">{emailOffer && !state ? "Acesse pelo convite vinculado à sua compra." : "Seu acesso aos clássicos já está liberado."}</p>
           </div>
         </div>
 
@@ -284,7 +284,7 @@ export default function RandObrigado({ emailOffer = false }: { emailOffer?: bool
 
         {stage === "unavailable" && (
           <section className="rounded-2xl border border-white/10 bg-white/5 p-5 text-center space-y-3">
-            <p className="text-sm text-white/70">{emailOffer ? "Esta oferta exclusiva não está mais disponível. Seu acesso ao RAND continua garantido." : "Tudo pronto. Seu acesso ao RAND está garantido."}</p>
+            <p className="text-sm text-white/70">{emailOffer ? (state ? "Esta oferta exclusiva não está mais disponível. Seu acesso ao RAND continua garantido." : "Abra a oferta pelo link do e-mail de compra ou pelo banner na sua conta.") : "Tudo pronto. Seu acesso ao RAND está garantido."}</p>
             <Button size="lg" className="w-full h-12" onClick={finish}>{continueLabel}</Button>
           </section>
         )}
