@@ -1,4 +1,5 @@
 import { saveMetaTrackingContext } from '../_shared/metaTrackingContext.ts';
+import { cartPreferencePayload, cartPreferenceFailure } from '../_shared/cartPreference.ts';
 import { CATALOG20_PERCENT, CATALOG_CLUB_ANNUAL_BASE, catalog20Price } from "../_shared/catalog20.ts";
 import { cartRecovery } from "../_shared/cart.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
@@ -121,7 +122,6 @@ serve(async (req) => {
     if (lock.error) throw lock.error;
     if (!lock.data?.length) return json({order_id:id,review:true});
     await saveMetaTrackingContext(db, `cart:${id}`, body.meta_tracking, req);
-    const base = "https://drinkeros.com/carrinho";
     const response = await fetch(
       "https://api.mercadopago.com/checkout/preferences",
       {
@@ -131,47 +131,21 @@ serve(async (req) => {
           "Content-Type": "application/json",
           "X-Idempotency-Key": id,
         },
-        body: JSON.stringify({
-          items: quote.items.map((l) => ({
-            id: l.id,
-            title: l.name,
-            quantity: 1,
-            currency_id: "BRL",
-            unit_price: l.amount_cents / 100,
-          })),
-          payer: { email: user.email },
-          external_reference: `cart:${id}`,
-          metadata: {
-            app: "drinkeros",
-            product_type: "cart",
-            cart_order_id: id,
-          },
-          notification_url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/mercadopago-webhook`,
-          back_urls: {
-            success: `${base}?pedido=${id}`,
-            pending: `${base}?pedido=${id}`,
-            failure: `${base}?pedido=${id}`,
-          },
-          auto_return: "approved",
-          payment_methods: {
-            installments: 12,
-            excluded_payment_types: [
-              { id: "ticket" },
-              { id: "atm" },
-              { id: "account_money" },
-            ],
-          },
-          statement_descriptor: "DRINKEROS",
-          expires: true,
-          expiration_date_to: order.expires_at,
-        }),
+        body: JSON.stringify(cartPreferencePayload({
+          order,
+          items: quote.items,
+          email: user.email,
+          notificationUrl: `${Deno.env.get("SUPABASE_URL")}/functions/v1/mercadopago-webhook`,
+        })),
       },
     );
     const preference = await response.json();
-    if (!response.ok || !preference.init_point)
+    if (!response.ok || !preference.init_point) {
+      console.error('[cart-checkout] preference rejected', cartPreferenceFailure(response.status, preference));
       throw Error(
         "Não foi possível preparar o pagamento. Nenhuma nova cobrança foi solicitada pelo site.",
       );
+    }
     const url = new URL(preference.init_point);
     if (
       url.protocol !== "https:" ||
