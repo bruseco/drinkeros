@@ -1,3 +1,4 @@
+import { metaCheckoutTracking } from '@/lib/metaAttribution';
 import { trackFunnel } from "@/lib/funnelTracking";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -119,6 +120,7 @@ export default function QuizCheckout() {
         "create-mp-payment",
         {
           body: {
+            meta_tracking: metaCheckoutTracking(),
             product_type: profile.productType,
             slug: profile.slug,
             formData,

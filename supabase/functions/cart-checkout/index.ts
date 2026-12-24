@@ -1,3 +1,4 @@
+import { saveMetaTrackingContext } from '../_shared/metaTrackingContext.ts';
 import { CATALOG20_PERCENT, CATALOG_CLUB_ANNUAL_BASE, catalog20Price } from "../_shared/catalog20.ts";
 import { cartRecovery } from "../_shared/cart.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
@@ -119,6 +120,7 @@ serve(async (req) => {
       .select("id");
     if (lock.error) throw lock.error;
     if (!lock.data?.length) return json({order_id:id,review:true});
+    await saveMetaTrackingContext(db, `cart:${id}`, body.meta_tracking, req);
     const base = "https://drinkeros.com/carrinho";
     const response = await fetch(
       "https://api.mercadopago.com/checkout/preferences",

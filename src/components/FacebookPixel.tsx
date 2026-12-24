@@ -1,3 +1,4 @@
+import { metaCheckoutTracking } from '@/lib/metaAttribution';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -115,6 +116,7 @@ export const FacebookPixel: React.FC = () => {
       const row = Array.isArray(data) ? data[0] : data;
       if (row?.facebook_pixel_enabled && row.facebook_pixel_id) {
         setPixelReady(injectPixel(row.facebook_pixel_id));
+        metaCheckoutTracking();
       } else {
         console.log('[FacebookPixel] Desativado ou sem ID configurado.');
       }
@@ -130,6 +132,10 @@ export const FacebookPixel: React.FC = () => {
     if (!pixelReady || !injected || !window.fbq) return;
     firePageViewFromGlobalRoute(location.pathname);
   }, [isSafeRandDemo, location.pathname, pixelReady]);
+
+  useEffect(() => {
+    if (!isSafeRandDemo && pixelReady) metaCheckoutTracking();
+  }, [isSafeRandDemo, pixelReady, location.pathname, location.search]);
 
   return null;
 };

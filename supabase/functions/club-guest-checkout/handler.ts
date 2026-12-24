@@ -1,3 +1,4 @@
+import { saveMetaTrackingContext } from '../_shared/metaTrackingContext.ts';
 import { CATALOG20, CATALOG_CLUB_ANNUAL_BASE, catalog20Price, loadCatalog20 } from '../_shared/catalog20.ts';
 import {loadBlack80, black80Price, black80Active} from '../_shared/black80.ts';
 import {recordClubAbAttribution} from '../_shared/clubAbAttribution.ts';
@@ -81,6 +82,7 @@ export async function handleGuestCheckout(req:Request,{admin,mpToken,supabaseUrl
     const payload=method==='card'?{reason:monthly?'Clube dos Drinkeros · Mensal':'Clube dos Drinkeros · Anual',external_reference,payer_email:email,card_token_id:body.formData.token,auto_recurring:{frequency:monthly?1:12,frequency_type:'months',transaction_amount:price,currency_id:'BRL'},back_url:`${site}/checkout/club/${monthly?'clube-mensal-b':'clube-anual'}${!monthly&&body.promotion===CATALOG20?'?promo=catalog20':''}`,status:'authorized'}:{transaction_amount:price,description:'Clube dos Drinkeros · Anual',payment_method_id:'pix',external_reference,payer:{email,identification:payer.identification},notification_url:`${supabaseUrl}/functions/v1/mercadopago-webhook`,metadata:{product_type:'club',product_id:'club',product_slug:'clube-anual',access_period_days:'365',buyer_email:email,buyer_name:[payer.first_name,payer.last_name].filter(Boolean).join(' '),buyer_cpf:payer.identification?.number||'',guest_checkout_id:row.id}};
     const recheck=await quote();
     if(recheck.price!==price){await admin.from('club_guest_checkouts').update({status:'failed'}).eq('id',row.id);return json({error:'A oferta expirou. Confira o novo preço antes de pagar.',code:'public_club_price_changed',amount:recheck.price},409);}
+    await saveMetaTrackingContext(admin, external_reference, body.meta_tracking, req);
     const created=await mp(method==='card'?'/preapproval':'/v1/payments',{method:'POST',headers:{'X-Idempotency-Key':row.id},body:JSON.stringify(payload)});
     if(!created.ok&&created.status>=500)return json({status:'pending',amount:row.amount});
     if(!created.ok){await admin.from('club_guest_checkouts').update({status:'failed'}).eq('id',row.id);return json({error:'Pagamento não concluído. Confira os dados e tente novamente.',code:'payment_rejected'},400);}
