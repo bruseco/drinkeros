@@ -2260,6 +2260,40 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_tracking_contexts: {
+        Row: {
+          client_ip: string | null
+          created_at: string
+          expires_at: string
+          fbc: string | null
+          fbp: string | null
+          reference: string
+          source_url: string
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_ip?: string | null
+          created_at?: string
+          expires_at?: string
+          fbc?: string | null
+          fbp?: string | null
+          reference: string
+          source_url: string
+          user_agent?: string | null
+        }
+        Update: {
+          client_ip?: string | null
+          created_at?: string
+          expires_at?: string
+          fbc?: string | null
+          fbp?: string | null
+          reference?: string
+          source_url?: string
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
       post_purchase_offers: {
         Row: {
           accepted_at: string | null

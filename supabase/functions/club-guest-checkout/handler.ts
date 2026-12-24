@@ -9,7 +9,7 @@ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,
 const site='https://drinkeros.com';
 export async function handleGuestCheckout(req:Request,{admin,mpToken,supabaseUrl,serviceKey}:{admin:any;mpToken:string;supabaseUrl:string;serviceKey:string}){
  if(req.method==='OPTIONS')return new Response(null,{headers:cors});
- if(req.method==='GET')return json({club_guest_checkout_version:2,club_monthly_b_version:1,club_ab_attribution_version:1,black80_version:1});
+ if(req.method==='GET')return json({club_guest_checkout_version:2,club_monthly_b_version:1,club_ab_attribution_version:1,black80_version:1,meta_purchase_attribution_version:1});
  if(req.method!=='POST')return json({error:'Método inválido'},405);
  try{
   const body=await req.json();
