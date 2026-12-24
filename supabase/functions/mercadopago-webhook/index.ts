@@ -43,6 +43,7 @@ async function recordPurchase(supabase: any, p: {
   buyerName?: string | null;
   userWasCreated?: boolean;
   recordedCart?: boolean;
+  trackingReference?: string | null;
 }) {
   if (!p.transactionId || !(p.amountPaid > 0)) return;
   const { data: recorded } = await supabase.from("purchases").select("user_was_created,status").eq("gateway","mercado_pago").eq("transaction_id",p.transactionId).maybeSingle();
@@ -51,7 +52,7 @@ async function recordPurchase(supabase: any, p: {
   // Cart access + financial header were committed atomically. Enrich only;
   // never turn a concurrently refunded charge back into an approved purchase.
   const { error } = p.recordedCart ? await supabase.from('purchases').update({
-    metadata:p.metadata||{},buyer_email:p.buyerEmail??null,buyer_name:p.buyerName??null,
+    metadata:{...p.metadata,...(p.trackingReference?{meta_tracking_reference:p.trackingReference}:{})},buyer_email:p.buyerEmail??null,buyer_name:p.buyerName??null,
   }).eq('gateway','mercado_pago').eq('transaction_id',p.transactionId).eq('status','approved') : await supabase.from("purchases").upsert(
     {
       user_id: p.userId,
@@ -63,7 +64,7 @@ async function recordPurchase(supabase: any, p: {
       currency: (p.currency || "BRL").toUpperCase(),
       status: p.status,
       transaction_id: p.transactionId,
-      metadata: p.metadata || {},
+      metadata: {...p.metadata,...(p.trackingReference?{meta_tracking_reference:p.trackingReference}:{})},
       buyer_email: p.buyerEmail ?? null,
       buyer_name: p.buyerName ?? null,
       user_was_created: buyerWasCreated,
@@ -83,6 +84,9 @@ async function recordPurchase(supabase: any, p: {
     productName: p.productName,
     productType: p.productType,
     productId: p.productId ?? null,
+    trackingReference: p.trackingReference,
+    buyerEmail: p.buyerEmail,
+    buyerName: p.buyerName,
   });
 
   // E-mails pós-compra (account-created se conta criada agora + purchase-confirmed sempre).
@@ -443,6 +447,7 @@ serve(async (req) => {
       }
 
       await recordPurchase(supabase, {
+        trackingReference: externalRef,
         userId,
         productId: null,
         productName: isAnnual ? "Clube dos Drinkeros · Anual" : "Clube dos Drinkeros · Mensal",
@@ -514,6 +519,7 @@ serve(async (req) => {
         const buyer=await supabase.auth.admin.getUserById(order.user_id);
         if(buyer.error)throw buyer.error;
         await recordPurchase(supabase,{
+          trackingReference: payment.external_reference,
           userId:order.user_id,recordedCart:true,productType:'cart',productName:order.items.map((l:any)=>l.name).join(' + '),
           amountPaid:order.total_cents/100,currency:'BRL',status:'approved',transactionId:String(payment.id),
           buyerEmail:buyer.data.user?.email,metadata:{app:'drinkeros',cart_order_id:order.id,payment_method:payment.payment_method_id==='pix'?'pix':'card'},
@@ -688,6 +694,7 @@ serve(async (req) => {
       const vipPaymentId = await grantClubAccess(supabase, userId, payment, String(paymentId), periodDays);
 
       await recordPurchase(supabase, {
+        trackingReference: externalRef,
         userId,
         productId: null,
         productName: periodDays >= 365 ? "Clube dos Drinkeros · Anual" : "Clube dos Drinkeros · Mensal",
@@ -761,6 +768,7 @@ serve(async (req) => {
       .select("name").eq("id", productId).maybeSingle();
 
     await recordPurchase(supabase, {
+      trackingReference: externalRef,
       userId,
       productId,
       productName: (prodRow as any)?.name || productType,

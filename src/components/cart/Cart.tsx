@@ -1,3 +1,4 @@
+import { metaCheckoutTracking } from '@/lib/metaAttribution';
 import { Helmet } from "react-helmet-async";
 import {
   createContext,
@@ -228,6 +229,7 @@ export default function CartPage() {
       }
       const r = await request({
         action: "pay",
+        meta_tracking: metaCheckoutTracking(),
         items: cart.state.items,
         quote_id: quote.data.quote_id,
         ...(cart.state.promotion?{promotion:cart.state.promotion}:{}),

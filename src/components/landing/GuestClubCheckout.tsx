@@ -1,3 +1,4 @@
+import { metaCheckoutTracking } from '@/lib/metaAttribution';
 import {clubCheckoutVariant} from '@/lib/clubAbCheckout';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -60,7 +61,7 @@ export default function GuestClubCheckout({monthly=false}:{monthly?:boolean}){
   try{
    try{sessionStorage.setItem(storage,token.current)}catch{}
    setStarted(true);
-   accept(await call('create',{method,formData,expected_amount:amount,club_ab_variant:clubCheckoutVariant()}));
+   accept(await call('create',{meta_tracking:metaCheckoutTracking(),method,formData,expected_amount:amount,club_ab_variant:clubCheckoutVariant()}));
   }catch(e){
    const failure=e as Error&{code?:string;amount?:number};setError(failure.message);
    if(failure.code==='public_club_price_changed'){retry();setAmount(Number(failure.amount));setError(failure.message);}

@@ -1,3 +1,4 @@
+import { saveMetaTrackingContext } from '../_shared/metaTrackingContext.ts';
 import {randTimedPaymentPrice,RandTimedPriceChanged} from '../_shared/randTimedOffer.ts';
 import { randPaymentAttribution } from '../_shared/randOfferAttribution.ts';
 import {loadBlack80, black80Price, black80Active} from '../_shared/black80.ts';
@@ -65,7 +66,7 @@ const CLUB_PRODUCTS: Record<string, { id: string; name: string; slug: string; pr
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-  if (req.method === 'GET') return new Response(JSON.stringify({public_club_offer_version:2,club_ab_attribution_version:1,black80_version:1,rand_timed_offer_version:1}),{headers:{...corsHeaders,'Content-Type':'application/json'}});
+  if (req.method === 'GET') return new Response(JSON.stringify({public_club_offer_version:2,club_ab_attribution_version:1,black80_version:1,rand_timed_offer_version:1,meta_purchase_attribution_version:1}),{headers:{...corsHeaders,'Content-Type':'application/json'}});
 
   try {
     const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
@@ -340,6 +341,7 @@ serve(async (req) => {
       externalRef+=`:${attempt.data.attempt_id}`;paymentBody.external_reference=externalRef;idempotencyKey=`quiz-${attempt.data.attempt_id}`;
       const saved=await supabase.from('quiz_payment_attempts').update({external_reference:externalRef}).eq('token_hash',quizAttemptHash);if(saved.error)throw Error('Não foi possível preparar o pagamento.');
     }
+    await saveMetaTrackingContext(supabase, externalRef, body.meta_tracking, req);
     const mpResp = await fetch(`${MP_API}/v1/payments`, {
       method: "POST",
       headers: {

@@ -1,3 +1,4 @@
+import { saveMetaTrackingContext } from '../_shared/metaTrackingContext.ts';
 import { cartPreferencePayload, cartPreferenceFailure } from '../_shared/cartPreference.ts';
 import { CATALOG20_PERCENT, CATALOG_CLUB_ANNUAL_BASE, catalog20Price } from "../_shared/catalog20.ts";
 import { cartRecovery } from "../_shared/cart.ts";
@@ -26,7 +27,7 @@ serve(async (req) => {
       .eq("singleton", true)
       .single();
     const enabled = !setting.error && setting.data?.enabled === true;
-    if (req.method === "GET") return json({ enabled, version: 2, catalog20:{ready:!setting.error,enabled:enabled&&setting.data?.catalog20_enabled===true,percent:CATALOG20_PERCENT,club_annual_base:CATALOG_CLUB_ANNUAL_BASE,club_annual_price:catalog20Price('club','clube-anual',CATALOG_CLUB_ANNUAL_BASE,CATALOG_CLUB_ANNUAL_BASE,enabled&&setting.data?.catalog20_enabled===true)} });
+    if (req.method === "GET") return json({ enabled, version: 2, meta_purchase_attribution_version:1, catalog20:{ready:!setting.error,enabled:enabled&&setting.data?.catalog20_enabled===true,percent:CATALOG20_PERCENT,club_annual_base:CATALOG_CLUB_ANNUAL_BASE,club_annual_price:catalog20Price('club','clube-anual',CATALOG_CLUB_ANNUAL_BASE,CATALOG_CLUB_ANNUAL_BASE,enabled&&setting.data?.catalog20_enabled===true)} });
     if (!enabled)
       return json({ error: "O carrinho ainda não está disponível." }, 503);
     const token = (req.headers.get("authorization") || "").replace(
@@ -120,6 +121,7 @@ serve(async (req) => {
       .select("id");
     if (lock.error) throw lock.error;
     if (!lock.data?.length) return json({order_id:id,review:true});
+    await saveMetaTrackingContext(db, `cart:${id}`, body.meta_tracking, req);
     const response = await fetch(
       "https://api.mercadopago.com/checkout/preferences",
       {
