@@ -9,6 +9,8 @@
 //  - pay     { ref, formData }                → 2º pagamento MP (novo token do Brick), preço validado no servidor
 //  - status  { ref }                          → consulta o 2º pagamento (Pix) e marca como pago
 // Cartão salvo / one-click: atrás de flag desligada (ONE_CLICK_ENABLED=false). Nunca guardamos PAN/CVV.
+import { ensureRandEmailOffer, startRandEmailOffer, RAND_EMAIL_OFFER_KEY } from '../_shared/randEmailOffer.ts';
+import { saveMetaTrackingContext } from '../_shared/metaTrackingContext.ts';
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 
@@ -35,6 +37,7 @@ const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "GET") return json({ rand_email_offer_version: 1 });
   try {
     const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
     if (!mpToken) return json({ error: "Gateway não configurado" }, 500);
@@ -73,6 +76,25 @@ serve(async (req) => {
       const { data } = await db.from("profiles").select("user_id").eq("email", email).maybeSingle();
       return (data as any)?.user_id ?? null;
     };
+
+    // Authenticated invitation lookup: does not reveal the offer or start its clock.
+    if (action === "invitation") {
+      const auth = req.headers.get('authorization') || '';
+      const { data: authenticated, error: authError } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ''));
+      if (authError || !authenticated?.user) return json({ error: 'Entre na sua conta' }, 401);
+      const userId = authenticated.user.id;
+      if (await ownsBoth(userId)) return json({ eligible: false });
+      const { data: rand } = await db.from('combos').select('id').eq('slug', SOURCE_SLUG).maybeSingle();
+      if (!rand) return json({ eligible: false });
+      const { data: purchases, error } = await db.from('purchases').select('transaction_id')
+        .eq('user_id', userId).eq('gateway', 'mercado_pago').eq('product_type', 'combo')
+        .eq('product_id', rand.id).eq('status', 'approved').order('created_at', { ascending: true }).limit(1);
+      if (error) throw error;
+      if (!purchases?.length) return json({ eligible: false });
+      const invitation = await ensureRandEmailOffer(db, purchases[0].transaction_id);
+      const eligible = invitation?.status === 'offered' && (!invitation.offer_deadline_at || new Date(invitation.offer_deadline_at).getTime() > Date.now());
+      return json({ eligible: !!eligible, ...(eligible ? { ref: invitation.id, discount_percent: Math.max(0, Math.floor((1 - price / Number(upsell.price)) * 100)) } : {}) });
+    }
 
     // ---------- create ----------
     if (action === "create") {
@@ -113,13 +135,24 @@ serve(async (req) => {
     const ref = String(body?.ref || "");
     if (!UUID_RE.test(ref)) return json({ error: "Referência inválida" }, 400);
     const { data: offer } = await db.from("post_purchase_offers").select("*")
-      .eq("id", ref).eq("offer_key", OFFER_KEY).maybeSingle();
+      .eq("id", ref).in("offer_key", [OFFER_KEY, RAND_EMAIL_OFFER_KEY]).maybeSingle();
     if (!offer) return json({ error: "Oferta não encontrada" }, 404);
     const o = offer as any;
+    const emailOffer = o.offer_key === RAND_EMAIL_OFFER_KEY;
+    // Email and banner share one opaque invitation, independent from the video offer.
+    // Refunds/cancellations of the RAND payment revoke eligibility, including legacy buyers.
+    if (emailOffer && ['get', 'pay', 'track', 'reveal'].includes(action)) {
+      const source = await mpGet(o.source_payment_id);
+      if (!source || String(source.status) !== 'approved' || String(source.metadata?.product_slug) !== SOURCE_SLUG) {
+        return json({ error: 'Oferta indisponível para esta compra', code: 'not_eligible' }, 409);
+      }
+      if (o.status !== 'paid' && await ownsBoth(o.source_user_id || (await userIdByEmail(o.buyer_email)))) return json({ error: 'Você já possui estes cursos', code: 'already_owned' }, 409);
+      if (action === 'get') Object.assign(o, await startRandEmailOffer(db, o, Date.now()));
+    }
     const nowMs = Date.now();
     const deadlineMs = o.offer_deadline_at ? new Date(o.offer_deadline_at).getTime() : null;
     // Antes da revelação vale a janela segura (expires_at, 6h após a compra); depois, o prazo real de 5 min.
-    const expired = deadlineMs !== null ? deadlineMs < nowMs : new Date(o.expires_at).getTime() < nowMs;
+    const expired = deadlineMs !== null ? deadlineMs <= nowMs : new Date(o.expires_at).getTime() < nowMs;
     const buyerUserId = o.source_user_id || (await userIdByEmail(o.buyer_email));
 
     const baseState = async () => ({
@@ -178,6 +211,7 @@ serve(async (req) => {
     }
 
     if (action === "reveal") {
+      if (emailOffer) return json(await baseState());
       if (o.revealed_at) return json(await baseState());
       if (o.status === "paid" || o.status === "declined" || expired) return json(await baseState());
       if ((Number(o.watched_seconds) || 0) < REVEAL_AFTER_SECONDS - 10) {
@@ -254,17 +288,30 @@ serve(async (req) => {
         if (formData.issuer_id) paymentBody.issuer_id = formData.issuer_id;
       }
 
+      // Recheck after remote eligibility/ownership checks; never trust the browser clock.
+      if (emailOffer && new Date(o.offer_deadline_at).getTime() <= Date.now()) return json({ error: 'O prazo da oferta terminou', code: 'expired' }, 409);
+      // A pending/approved payment must not be recreated when returning through the email.
+      if (emailOffer && o.upsell_payment_id) {
+        const previous = await mpGet(o.upsell_payment_id);
+        if (!previous || !['rejected', 'cancelled'].includes(String(previous.status))) return json({ error: 'Confira o pagamento já iniciado antes de tentar novamente', code: 'payment_exists' }, 409);
+      }
+      await saveMetaTrackingContext(db, paymentBody.external_reference as string, body.meta_tracking, req);
+
       // Trava otimista: cliques duplos / múltiplas abas não geram duas cobranças na mesma tentativa.
+      if (emailOffer && o.checkout_attempts > 0 && !o.upsell_payment_id) return json({ error: 'Sua tentativa está em conferência. Não faremos outra cobrança agora.', code: 'review' }, 409);
       const attempt = (o.checkout_attempts || 0) + 1;
-      const { data: locked } = await db.from("post_purchase_offers").update({
+      let lockQuery = db.from("post_purchase_offers").update({
         checkout_attempts: attempt,
         checkout_started_at: o.checkout_started_at || new Date().toISOString(),
         updated_at: new Date().toISOString(),
-      }).eq("id", o.id).eq("checkout_attempts", o.checkout_attempts || 0).neq("status", "paid").select("id");
+      }).eq("id", o.id).eq("checkout_attempts", o.checkout_attempts || 0).neq("status", "paid");
+      if (emailOffer) lockQuery = lockQuery.gt('offer_deadline_at', new Date().toISOString()).neq('status', 'declined');
+      const { data: locked } = await lockQuery.select('id');
       if (!locked?.length) return json({ error: "Pagamento já em processamento", code: "busy" }, 409);
       o.checkout_attempts = attempt;
       await mark("checkout_started");
 
+      if (emailOffer && new Date(o.offer_deadline_at).getTime() <= Date.now()) return json({ error: 'O prazo da oferta terminou', code: 'expired' }, 409);
       const r = await fetch(`${MP_API}/v1/payments`, {
         method: "POST",
         headers: {

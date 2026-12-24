@@ -1,4 +1,5 @@
 import { sendTemplateEmailWithLog } from './send-email-helper.ts';
+import { ensureRandEmailOffer, RAND_EMAIL_OFFER_PATH } from './randEmailOffer.ts';
 
 // Helper compartilhado: dispara e-mails pós-compra (account-created e purchase-confirmed)
 // com lock atômico via purchases.emails_dispatched_at para evitar envio duplicado em
@@ -136,6 +137,16 @@ export async function sendPurchaseEmails(supabase: any, args: SendPurchaseEmails
     );
   }
 
+  let randBusinessOfferUrl: string | undefined;
+  if (args.gateway === 'mercado_pago' && args.productType === 'combo') {
+    try {
+      const offer = await ensureRandEmailOffer(supabase, args.transactionId);
+      if (offer && offer.status === 'offered' && (!offer.offer_deadline_at || new Date(offer.offer_deadline_at).getTime() > Date.now())) {
+        randBusinessOfferUrl = `https://drinkeros.com${RAND_EMAIL_OFFER_PATH}?ref=${encodeURIComponent(offer.id)}`;
+      }
+    } catch { console.warn('[purchase-email] exclusive offer unavailable; confirmation preserved'); }
+  }
+
   // 2) purchase-confirmed (sempre)
   await invokeTemplate(
     supabase,
@@ -149,6 +160,7 @@ export async function sendPurchaseEmails(supabase: any, args: SendPurchaseEmails
       amountFormatted,
       appLoginUrl,
       isNewAccount: args.wasCreated,
+      randBusinessOfferUrl,
     },
   );
 
